@@ -8,7 +8,11 @@
                 <RouterLink to="/notifications">알림 설정</RouterLink>
             </nav>
 
-            <div class="right">
+            <!-- 로그인 상태에 따라 오른쪽 버튼이 바뀜 -->
+            <div v-if="auth.isLoggedIn" class="right">
+                <button type="button" class="btn" @click="logout">로그아웃</button>
+            </div>
+            <div v-else class="right">
                 <RouterLink to="/login" class="btn">로그인</RouterLink>
                 <RouterLink to="/signup" class="btn btn-primary">회원가입</RouterLink>
             </div>
@@ -16,9 +20,20 @@
     </header>    
 </template>
 
-
-
 <script setup>
+import { useRouter } from 'vue-router';
+import { useAuthStore } from '../stores/auth';
+
+const auth = useAuthStore()
+const router = useRouter()
+
+// 지금은 화면의 토큰만 지움
+// 서버 로그아웃 (POST /auth/logout, 리프레시 토큰 삭제)은 feature/logout에서 연결 예정
+function logout() {
+    auth.clear()
+    router.push('/login')
+}
+
 
 </script>
 
