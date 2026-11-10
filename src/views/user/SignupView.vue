@@ -6,7 +6,7 @@
       <!-- 가입 완료 후 -->
       <div v-if="done" class="done">
         <p class="done-title">회원가입이 완료되었습니다!! 🎉</p>
-        <p class="text-sub">로그인 화면은 준비 중 입니다.</p>
+        <p class="text-sub"><RouterLink to="/login">로그인하러가기</RouterLink></p>
       </div>
 
       <!-- 가입 폼 -->

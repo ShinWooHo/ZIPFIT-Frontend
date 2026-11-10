@@ -1,12 +1,13 @@
 import { createRouter, createWebHistory } from "vue-router";
 import SignupView from "../views/user/SignupView.vue";
+import LoginView from "../views/user/LoginView.vue";
 
 // 주소 <-> 화면 연결 목록
 const routes = [
-    { path: '/', redirect: '/signup' },
-    // 첫 화면은 일단 회원가입으로 (공고 목록 만들면 바꿀 예정)
-    { path: '/signup', component: SignupView },
-    // 회원가입
+    { path: '/', redirect: '/login' }, // 공고 목록 만들면 바꿀 예정
+    { path: '/login', component: LoginView }, // 로그인
+    { path: '/signup', component: SignupView }, // 회원가입
+    
 ]
 
 export default createRouter({
