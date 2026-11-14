@@ -10,7 +10,9 @@
 
             <!-- 로그인 상태에 따라 오른쪽 버튼이 바뀜 -->
             <div v-if="auth.isLoggedIn" class="right">
-                <button type="button" class="btn" @click="logout">로그아웃</button>
+                <button type="button" class="btn" :disabled="loggingOut" @click="logout">
+                    {{ loggingOut ? '로그아웃 중...' : '로그아웃' }}
+                </button>
             </div>
             <div v-else class="right">
                 <RouterLink to="/login" class="btn">로그인</RouterLink>
@@ -21,17 +23,24 @@
 </template>
 
 <script setup>
-import { useRouter } from 'vue-router';
-import { useAuthStore } from '../stores/auth';
+import { ref } from 'vue'
+import { useRouter } from 'vue-router'
+import { useAuthStore } from '../stores/auth'
 
 const auth = useAuthStore()
 const router = useRouter()
+const loggingOut = ref(false)
 
 // 지금은 화면의 토큰만 지움
 // 서버 로그아웃 (POST /auth/logout, 리프레시 토큰 삭제)은 feature/logout에서 연결 예정
-function logout() {
-    auth.clear()
-    router.push('/login')
+async function logout() {
+    loggingOut.value = true
+    try {
+        await auth.logout()
+        router.push('/login')
+    } finally {
+        loggingOut.value = false
+    }
 }
 
 
@@ -73,7 +82,7 @@ function logout() {
     border-bottom: 2px solid transparent;
 }
 
-/* 지금 보고 있는 메뉴 강조 (RouterLink가 자동으로 붙여주는 클래스)*/
+/* 지금 보고 있는 메뉴 강조 (RouterLink가 자동으로 붙여주는 클래스) */
 .menu a.router-link-active {
     color: var(--ink);
     font-weight: 700;
