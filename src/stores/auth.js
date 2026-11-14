@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
-import { login as loginApi, refresh  as refreshApi } from '../api/auth'
+import { login as loginApi, refresh  as refreshApi, logout as logoutApi } from '../api/auth'
 
 // 로그인 상태 보관 (Pinia)
 // 액세스 토큰은 메모리(이 변수)에만 둠 -> 새로고침하면 사라짐
@@ -42,10 +42,23 @@ export const useAuthStore = defineStore('auth',
             }
         }
 
-        // 화면에서만 로그아웃 (서버 쪽 로그아웃 API는 feature/logout에서 추가 예정)
+        // 로그아웃 (POST /auth/logout)
+        // 1. 서버에 알려서 DB 리프레시 토큰 삭제 + 쿠키 삭제
+        // 2. 서버 요청이 실패해도(서버 꺼짐 등) 화면은 로그아웃 상태로 만듦(finally)
+        async function logout() {
+            try {
+                await logoutApi()
+            } catch {
+                // 실패해도 아래 finally에서 화면은 로그아웃 처리
+            } finally {
+                clear()
+            }
+        }
+
+        // 메모리의 액세스 토큰만 지움 (화면을 비로그인 상태로)
         function clear() {
             accessToken.value = null
         }
 
-        return { accessToken, isLoggedIn, login, refresh, restore, clear }
+        return { accessToken, isLoggedIn, login, refresh, restore, logout, clear }
     })

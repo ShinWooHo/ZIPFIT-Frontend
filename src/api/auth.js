@@ -13,3 +13,11 @@ export function login(email, password) {
 export function refresh() {
     return client.post('/auth/refresh', null, { skipAuthRefresh: true })
 }
+
+// 로그아웃 (POST /auth/logout, API 31)
+// 본문 없이 보내면 브라우저가 refresh_token 쿠키를 알아서 붙임
+// 서버가 DB의 리프레시 토큰을 지우고, 응답으로 쿠키도 지워 줌
+// skipAuthRefresh: 로그아웃하는데 토큰 재발급을 시도할 필요가 없어서
+export function logout() {
+    return client.post('/auth/logout', null, { skipAuthRefresh: true })
+}
