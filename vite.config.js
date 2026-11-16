@@ -9,6 +9,8 @@ export default defineConfig({
     proxy: {
       '/auth': 'http://localhost:8080',
       '/api': 'http://localhost:8080',
+      '^/admin/notices/upload$': 'http://localhost:8080', // 등록 API만 전달하고 관리자 화면 주소는 Vue에서 처리
+      '^/admin/notices/sh(?:\\?|$)': 'http://localhost:8080', // 페이지 번호가 붙은 관리자 등록 내역 요청도 백엔드에 전달
     },
   },
 })
