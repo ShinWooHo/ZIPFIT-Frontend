@@ -1,17 +1,39 @@
 import { createRouter, createWebHistory } from "vue-router";
+import { useAuthStore } from "../stores/auth";
 import SignupView from "../views/user/SignupView.vue";
 import LoginView from "../views/user/LoginView.vue";
 import NotificationSettingsView from "../views/settings/NotificationSettingsView.vue";
+import NotFoundView from "../views/NotFoundView.vue";
 
 // 주소 <-> 화면 연결 목록
+// meta.requiresAuth: true 면 로그인해야 들어갈 수 있는 화면
 const routes = [
-    { path: '/', redirect: '/login' }, // 공고 목록 만들면 바꿀 예정
+    { path: '/', redirect: '/login' }, // 홈 화면 만들면 바꿀 예정 (PR 2)
     { path: '/login', component: LoginView }, // 로그인
     { path: '/signup', component: SignupView }, // 회원가입
-    { path: '/notifications', component: NotificationSettingsView }, // 알림 설정
+    { path: '/notifications', component: NotificationSettingsView, meta: { requiresAuth: true } }, // 알림 설정 (my 화면에 합칠 예정)
+    // 앞으로 만들 화면: /notices, /notices/:id(로그인), /my(로그인), /chatbot(로그인)
+    { path: '/:pathMatch(.*)*', component: NotFoundView }, // 위에 없는 주소 전부 -> 꼭 맨 마지막에 둬요
 ]
 
-export default createRouter({
+const router = createRouter({
     history: createWebHistory(), // 주소를 /signup처럼 깔끔하게 (# 없이)
     routes,
+    // 화면을 옮기면 맨 위로, 뒤로 가기면 보던 위치로, #main 같은 주소면 그 위치로
+    scrollBehavior(to, from, savedPosition) {
+        if (savedPosition) return savedPosition
+        if (to.hash) return { el: to.hash, top: 72 } // 머리말(64px)에 안 가리게 조금 띄움
+        return { top: 0 }
+    },
 })
+
+// 화면을 옮기기 직전마다 실행돼요
+// 로그인이 필요한 화면인데 로그인 안 했으면 -> 로그인 화면으로 (원래 가려던 주소는 redirect에 담아서)
+router.beforeEach((to) => {
+    const auth = useAuthStore()
+    if (to.meta.requiresAuth && !auth.isLoggedIn) {
+        return { path: '/login', query: { redirect: to.fullPath } }
+    }
+})
+
+export default router
