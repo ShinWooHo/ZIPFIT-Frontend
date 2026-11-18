@@ -10,7 +10,7 @@
           <p class="toggle-desc">새로운 공고가 등록되면 알림을 받아보세요.</p>
         </div>
         <label class="switch">
-          <input type="checkbox" v-model="newJobAlert" @change="onToggle" />
+          <input type="checkbox" v-model="newNoticeYn" @change="onToggle" />
           <span class="slider"></span>
         </label>
       </div>
@@ -19,10 +19,10 @@
       <div class="toggle-row">
         <div class="toggle-info">
           <p class="toggle-title">추천 공고 알림 수신 동의</p>
-          <p class="toggle-desc">이력 기반 맞춤 추천 공고를 받아보세요.</p>
+          <p class="toggle-desc">내 조건에 맞는 공고를 골라 알려 드려요.</p>
         </div>
         <label class="switch">
-          <input type="checkbox" v-model="recommendedJobAlert" @change="onToggle" />
+          <input type="checkbox" v-model="recommendYn" @change="onToggle" />
           <span class="slider"></span>
         </label>
       </div>
@@ -35,47 +35,50 @@
 
 <script setup>
 import { ref, onMounted } from 'vue'
-import { getNotificationPreferences, updateNotificationPreferences } from '../../api/notification'
+import { getNotificationSetting, updateNotificationSetting } from '../../api/notification'
 
-const newJobAlert = ref(false)
-const recommendedJobAlert = ref(false)
+// 서버 칸 이름(newNoticeYn, recommendYn)과 똑같이 맞춰요
+const newNoticeYn = ref(false) // 새 공고 알림
+const recommendYn = ref(false) // 추천 공고 알림
 const message = ref('')
 const error = ref(false)
 
-// 알림 동의 상태 조회
-async function fetchPreferences() {
-  try {
-    const res = await getNotificationPreferences()
-    if (res.success && res.data) {
-      newJobAlert.value = res.data.newJobAlert || false
-      recommendedJobAlert.value = res.data.recommendedJobAlert || false
-    }
-  } catch (err) {
-    console.warn('알림 설정 조회 실패:', err)
-  }
+// 서버가 준 값으로 스위치를 맞춰요
+function apply(data) {
+  newNoticeYn.value = data?.newNoticeYn === true
+  recommendYn.value = data?.recommendYn === true
 }
 
-// 토글 변경 시 서버에 저장
-async function onToggle() {
-  message.value = ''
-  error.value = false
+// 알림 설정 조회
+async function fetchSetting() {
   try {
-    const payload = {
-      newJobAlert: newJobAlert.value,
-      recommendedJobAlert: recommendedJobAlert.value,
-    }
-    const res = await updateNotificationPreferences(payload)
-    if (res.success) {
-      message.value = '설정이 저장되었습니다.'
-      error.value = false
-    }
+    const res = await getNotificationSetting()
+    apply(res.data)
   } catch (err) {
-    message.value = err.message || '저장에 실패했습니다.'
+    message.value = err.message || '알림 설정을 불러오지 못했어요.'
     error.value = true
   }
 }
 
-onMounted(fetchPreferences)
+// 스위치를 바꾸면 서버에 저장
+async function onToggle() {
+  message.value = ''
+  error.value = false
+  try {
+    const res = await updateNotificationSetting({
+      newNoticeYn: newNoticeYn.value,
+      recommendYn: recommendYn.value,
+    })
+    apply(res.data) // 서버가 저장한 값으로 다시 맞춰요
+    message.value = '설정을 저장했어요.'
+  } catch (err) {
+    message.value = err.message || '저장하지 못했어요.'
+    error.value = true
+    await fetchSetting() // 실패하면 서버에 있는 값으로 되돌려요
+  }
+}
+
+onMounted(fetchSetting)
 </script>
 
 <style scoped>
