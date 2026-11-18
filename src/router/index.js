@@ -1,5 +1,6 @@
 import { createRouter, createWebHistory } from "vue-router";
 import { useAuthStore } from "../stores/auth";
+import HomeView from "../views/HomeView.vue";
 import SignupView from "../views/user/SignupView.vue";
 import LoginView from "../views/user/LoginView.vue";
 import NotificationSettingsView from "../views/settings/NotificationSettingsView.vue";
@@ -8,7 +9,7 @@ import NotFoundView from "../views/NotFoundView.vue";
 // 주소 <-> 화면 연결 목록
 // meta.requiresAuth: true 면 로그인해야 들어갈 수 있는 화면
 const routes = [
-    { path: '/', redirect: '/login' }, // 홈 화면 만들면 바꿀 예정 (PR 2)
+    { path: '/', component: HomeView }, // 홈 화면 만들면 바꿀 예정 (PR 2)
     { path: '/login', component: LoginView }, // 로그인
     { path: '/signup', component: SignupView }, // 회원가입
     { path: '/notifications', component: NotificationSettingsView, meta: { requiresAuth: true } }, // 알림 설정 (my 화면에 합칠 예정)
