@@ -1,156 +1,262 @@
 <template>
-  <main class="page">
-    <section class="card signup">
-      <h1>회원가입</h1>
+  <div class="page">
+    <div class="container">
+      <!-- 가입 완료 -->
+      <section v-if="done" class="card done">
+        <span class="done__mark"><AppIcon name="check" /></span>
+        <h1>가입이 끝났어요</h1>
+        <template v-if="loggedIn">
+          <p>{{ displayName }} 님, 반가워요.<br />이제 추가 정보를 넣으면 공고마다 판정 결과를 볼 수 있어요.</p>
+          <div class="done__act">
+            <RouterLink class="btn btn--primary btn--lg" to="/my?go=me-profile">my에서 추가 정보 입력하기<AppIcon name="arrow-right" /></RouterLink>
+            <RouterLink class="btn btn--ghost" to="/">홈으로</RouterLink>
+          </div>
+        </template>
+        <template v-else>
+          <p>가입한 이메일과 비밀번호로 로그인해 주세요.</p>
+          <div class="done__act">
+            <RouterLink class="btn btn--primary btn--lg" to="/login">로그인하기</RouterLink>
+          </div>
+        </template>
+      </section>
 
-      <!-- 가입 완료 후 -->
-      <div v-if="done" class="done">
-        <p class="done-title">회원가입이 완료되었습니다!! 🎉</p>
-        <p class="text-sub"><RouterLink to="/login">로그인하러가기</RouterLink></p>
+      <div v-else class="su">
+        <!-- 왼쪽: 가입 순서 (다 채운 단계는 초록 체크) -->
+        <aside class="card su__nav">
+          <h2>가입 순서</h2>
+          <ol>
+            <li v-for="(s, i) in steps" :key="s.title" :class="{ 'is-done': s.done }">
+              <i><AppIcon v-if="s.done" name="check" /><template v-else>{{ i + 1 }}</template></i>{{ s.title }}
+            </li>
+          </ol>
+          <p>가입한 뒤 my에서 추가 정보를 넣으면 판정 결과를 볼 수 있어요.</p>
+        </aside>
+
+        <form class="stack" novalidate @submit.prevent="submit">
+          <div>
+            <h1 class="page-title">회원가입</h1>
+            <p class="page-desc">이미 회원이신가요? <RouterLink class="link" to="/login">로그인</RouterLink></p>
+          </div>
+
+          <!-- 1. 계정 만들기 -->
+          <section class="card fsec">
+            <div class="fsec__head"><span class="fsec__n">1</span><h2>계정 만들기</h2><p>로그인할 때 써요</p></div>
+            <div class="fgrid">
+              <BaseInput v-model="form.name" class="span-2" label="이름" placeholder="홍길동" autocomplete="name" :error="errors.name">
+                <template #label-extra><span class="opt">선택</span></template>
+              </BaseInput>
+              <BaseInput v-model="form.email" class="span-2" label="이메일" type="email" placeholder="name@example.com"
+                         autocomplete="email" :error="errors.email" :hint="emailOkMessage">
+                <template #append>
+                  <button type="button" class="btn btn--secondary check-btn" :disabled="checkingEmail" @click="onCheckEmail">
+                    {{ checkingEmail ? '확인 중...' : '중복 확인' }}
+                  </button>
+                </template>
+              </BaseInput>
+              <BaseInput v-model="form.password" label="비밀번호" type="password" placeholder="8자 이상"
+                         autocomplete="new-password" :error="errors.password" />
+              <BaseInput v-model="form.passwordConfirm" label="비밀번호 확인" type="password" placeholder="한 번 더 입력"
+                         autocomplete="new-password" :error="errors.passwordConfirm" />
+            </div>
+          </section>
+
+          <!-- 2. 혼인 여부 -->
+          <section class="card fsec">
+            <div class="fsec__head"><span class="fsec__n">2</span><h2>혼인 여부</h2><p>신혼부부 공고 판정에 써요</p></div>
+            <MaritalStatusField v-model:status="form.maritalStatus" v-model:date="form.marriageDate" :error="errors.marriageDate" />
+            <p v-if="errors.maritalStatus" class="field__msg is-error">{{ errors.maritalStatus }}</p>
+          </section>
+
+          <!-- 3. 새 공고 알림 -->
+          <section class="card fsec">
+            <div class="fsec__head"><span class="fsec__n">3</span><h2>새 공고 알림</h2><p>나중에 바꿀 수 있어요</p></div>
+            <label class="switch"><input v-model="form.alarmOn" type="checkbox" /><span class="check__t">새 공고가 올라오면 알림 받기</span></label>
+            <div v-show="form.alarmOn" class="sub-box">
+              <p class="field__hint">알림은 가입한 이메일로 보내 드려요. 카카오톡은 준비 중이에요.</p>
+              <div class="field">
+                <span class="field__label">관심 지역 <span class="opt">선택</span></span>
+                <RegionPicker v-model="form.regions" />
+              </div>
+              <div class="field">
+                <span class="field__label">관심 공급 유형 <span class="opt">선택</span></span>
+                <div class="chips">
+                  <label v-for="t in SUPPLY_TYPES" :key="t" class="chip chip--sm">
+                    <input v-model="form.types" type="checkbox" :value="t" /><span>{{ t }}</span>
+                  </label>
+                </div>
+              </div>
+              <!-- 관심 조건 API(명세서 37~39번)가 생기면 여기서 고른 값을 보내면 돼요 -->
+              <p class="field__hint">관심 지역·유형 저장은 아직 준비 중이에요. 지금은 고르기만 할 수 있어요.</p>
+            </div>
+          </section>
+
+          <!-- 4. 약관 동의 -->
+          <section class="card fsec">
+            <div class="fsec__head"><span class="fsec__n">4</span><h2>약관 동의</h2><p>필수 1개</p></div>
+            <div class="terms">
+              <div class="terms__all">
+                <label class="check"><input v-model="allAgreed" type="checkbox" /><span class="check__t">모두 동의해요</span></label>
+              </div>
+              <ul>
+                <li>
+                  <label class="check"><input v-model="form.privacyAgreed" type="checkbox" />
+                    <span class="check__t">서비스 이용약관 및 개인정보 수집·이용 <span class="req">필수</span>
+                      <span class="check__d">집핏을 쓰는 데 필요한 약속이에요. 이메일, 혼인 여부, 추가 정보는 판정에만 써요.</span></span>
+                  </label>
+                </li>
+                <li>
+                  <label class="check"><input v-model="form.mailAgreed" type="checkbox" />
+                    <span class="check__t">알림 수신 동의 <span class="opt">선택</span>
+                      <span class="check__d">새 공고와 정정공고 소식을 이메일로 보내 드려요.</span></span>
+                  </label>
+                </li>
+              </ul>
+            </div>
+            <p v-if="errors.agree" class="field__msg is-error agree-msg">{{ errors.agree }}</p>
+          </section>
+
+          <!-- 칸에 속하지 않는 오류 (서버 꺼짐 등) -->
+          <p v-if="serverMessage" class="field__msg is-error" role="alert">{{ serverMessage }}</p>
+
+          <div class="form-foot">
+            <RouterLink class="btn btn--ghost" to="/">취소</RouterLink>
+            <button class="btn btn--primary btn--lg" type="submit" :disabled="loading">{{ loading ? '가입 중...' : '가입하기' }}</button>
+          </div>
+        </form>
       </div>
-
-      <!-- 가입 폼 -->
-      <form v-else @submit.prevent="submit">
-        <BaseInput v-model="form.email" label="이메일" type="email" placeholder="name@example.com"
-                   :error="errors.email" :hint="emailOkMessage">
-          <template #append>
-            <button type="button" class="btn check-btn" :disabled="checkingEmail" @click="onCheckEmail">
-              {{ checkingEmail ? '확인 중...' : '중복 확인' }}
-            </button>
-          </template>
-        </BaseInput>
-        <BaseInput v-model="form.password" label="비밀번호" type="password" placeholder="8~64자" :error="errors.password"/>
-        <BaseInput v-model="form.passwordConfirm" label="비밀번호 확인" type="password" placeholder="한 번 더 입력" :error="errors.passwordConfirm"/>
-        <BaseInput v-model="form.name" label="이름" placeholder="김집핏" :error="errors.name">
-          <template #label-extra><small class="text-mute"> (선택)</small></template>
-        </BaseInput>
-
-        <MaritalStatusField 
-        v-model:status="form.maritalStatus" 
-        v-model:date="form.marriageDate" />
-        <p v-if="errors.marriageDate" class="text-error">{{ errors.marriageDate }}</p>
-
-        <!-- 약관 동의 -->
-        <div class="agree">
-          <label class="all"><input type="checkbox" v-model="allAgreed" />전체 동의</label>
-          <label><input type="checkbox" v-model="form.termsAgreed" />[필수] 서비스 이용약관</label>
-          <label><input type="checkbox" v-model="form.privacyAgreed" />[필수] 개인정보 수집·이용</label>
-          <label><input type="checkbox" v-model="form.notificationAgreed" />[선택] 새 공고 알림 받기</label>
-        </div>
-        <p v-if="errors.agree" class="text-error">{{ errors.agree }}</p>
-
-        <!-- 서버 오류 등 전체 메시지 -->
-        <p v-if="serverMessage" class="text-error server">{{ serverMessage }}</p>
-
-        <button type="submit" class="btn btn-primary btn-block submit" :disabled="loading">
-          {{ loading ? '가입 중...' : '가입하기' }}
-        </button>
-      </form>
-    </section>
-  </main>
+    </div>
+  </div>
 </template>
 
 <script setup>
-import { reactive, ref, computed, watch } from 'vue';
-import BaseInput from '../../components/common/BaseInput.vue';
-import MaritalStatusField from '../../components/user/MaritalStatusField.vue';
+import { computed, reactive, ref, watch } from 'vue'
+import AppIcon from '../../components/common/AppIcon.vue'
+import BaseInput from '../../components/common/BaseInput.vue'
+import MaritalStatusField from '../../components/user/MaritalStatusField.vue'
+import RegionPicker from '../../components/user/RegionPicker.vue'
+import { SUPPLY_TYPES } from '../../constants/regions'
 import { signup, checkEmail } from '../../api/user'
+import { useAuthStore } from '../../stores/auth'
+import { useUiStore } from '../../stores/ui'
+
+const auth = useAuthStore()
+const ui = useUiStore()
 
 // 입력값
 const form = reactive({
+  name: '',
   email: '',
   password: '',
-  passwordConfirm: '',          // 비밀번호 확인 (화면에서만 비교, 서버엔 안 보냄)
-  name: '',
-  maritalStatus: 'SINGLE',      //혼인 여부 (처음엔 미혼)
-  marriageDate: '',             // 혼인일
-  termsAgreed: false,           // 이용약관(화면에서만 확인)
-  privacyAgreed: false,         // 개인정보 동의 (서버로 보냄)
-  notificationAgreed: false,    // [선택] 새 공고 알림 받기 (서버로 보냄, 백엔드 저장은 아직 미구현)
+  passwordConfirm: '',  // 비밀번호 확인 (화면에서만 비교, 서버엔 안 보냄)
+  maritalStatus: '',    // 혼인 여부 (처음엔 안 고른 상태)
+  marriageDate: '',     // 혼인일 (기혼일 때만)
+  alarmOn: true,        // 새 공고 알림 받기 스위치
+  regions: [],          // 관심 지역 (정적, 아직 서버로 안 보냄)
+  types: [],            // 관심 공급 유형 (정적, 아직 서버로 안 보냄)
+  privacyAgreed: false, // [필수] 서비스 이용약관 및 개인정보 수집·이용
+  mailAgreed: false,    // [선택] 알림 수신 동의
 })
 
-// 칸별 오류 문구 
-const errors = reactive({})
-const serverMessage = ref('')   // 칸에 속하지 않는 오류(서버 꺼짐 등)
-const loading = ref(false)      // 요청 중이면 버튼 막기
-const done = ref(false)         // 가입 완료 여부
+const errors = reactive({})       // 칸별 오류 문구
+const serverMessage = ref('')     // 칸에 속하지 않는 오류
+const loading = ref(false)        // 요청 중이면 버튼 막기
+const done = ref(false)           // 가입 완료
+const loggedIn = ref(false)       // 가입 뒤 자동 로그인 성공
 
 // 이메일 중복 확인
-const checkingEmail = ref(false)   // 확인 요청 중이면 버튼 막기
-const emailOkMessage = ref('')     // "사용할 수 있는 이메일" 안내 (초록 글씨)
+const checkingEmail = ref(false)
+const emailOkMessage = ref('')    // "사용할 수 있는 이메일" (초록 글씨). 이게 있으면 확인을 통과한 것
 
-// 이메일을 다시 고치면 이전 확인 결과는 지움 (다른 이메일이 됐으니까)
+// 이메일을 다시 고치면 이전 확인 결과는 지워요 (다른 이메일이 됐으니까)
 watch(() => form.email, () => {
   emailOkMessage.value = ''
   delete errors.email
 })
 
-// 전체 동의: 세 개(필수 2 + 선택 1) 모두 체크돼 있으면 체크, 누르면 전부 켜기/끄기
+// 모두 동의: 두 개 다 체크돼 있으면 체크, 누르면 둘 다 켜기/끄기
 const allAgreed = computed({
-  get: () => form.termsAgreed && form.privacyAgreed && form.notificationAgreed,
+  get: () => form.privacyAgreed && form.mailAgreed,
   set: (value) => {
-    form.termsAgreed = value
     form.privacyAgreed = value
-    form.notificationAgreed = value
+    form.mailAgreed = value
   },
 })
 
-// 오류 문구 전부 지우기
+// 왼쪽 '가입 순서': 단계마다 다 채웠는지
+const steps = computed(() => [
+  { title: '계정 만들기', done: !!emailOkMessage.value && form.password.length >= 8 && form.password === form.passwordConfirm },
+  { title: '혼인 여부', done: !!form.maritalStatus && (form.maritalStatus !== 'MARRIED' || !!form.marriageDate) },
+  { title: '새 공고 알림', done: !form.alarmOn || form.regions.length > 0 || form.types.length > 0 },
+  { title: '약관 동의', done: form.privacyAgreed },
+])
+
+// 완료 화면에서 부를 이름 (이름을 안 넣었으면 이메일 앞부분)
+const displayName = computed(() => form.name.trim() || form.email.split('@')[0])
+
 function clearErrors() {
   Object.keys(errors).forEach((key) => delete errors[key])
   serverMessage.value = ''
 }
 
-// 서버에 보내기 전에 화면에서 먼저 확인 (서버도 다시 검사함)
+// 서버에 보내기 전에 화면에서 먼저 확인 (서버도 다시 검사해요)
 function validate() {
-  if (form.password !== form.passwordConfirm) {
-    errors.passwordConfirm = '비밀번호가 서로 달라요.'
-  }
-  if (form.maritalStatus === 'MARRIED' && !form.marriageDate) {
-    errors.marriageDate = '기혼이면 혼인일을 입력해 주세요.'
-  }
-  if (!form.termsAgreed || !form.privacyAgreed) {
-    errors.agree = '필수 약관에 모두 동의해 주세요.'
-  }
-  return Object.keys(errors).length === 0   // 오류가 없으면 true
+  if (!emailOkMessage.value) errors.email = errors.email || '이메일 중복 확인을 해 주세요.'
+  if (form.password !== form.passwordConfirm) errors.passwordConfirm = '비밀번호가 서로 달라요.'
+  if (!form.maritalStatus) errors.maritalStatus = '혼인 여부를 골라 주세요.'
+  if (form.maritalStatus === 'MARRIED' && !form.marriageDate) errors.marriageDate = '기혼이면 혼인일을 입력해 주세요.'
+  if (!form.privacyAgreed) errors.agree = '필수 약관에 동의해 주세요.'
+  return Object.keys(errors).length === 0
 }
 
-// 가입하기 버튼
+// 가입하기
 async function submit() {
   clearErrors()
   if (!validate()) return
 
-  // 서버로 보낼 값만 골라서 (백엔드 SignupRequest 모양)
+  // 서버로 보낼 값만 골라서 (백엔드 SignupRequestDto 모양)
   const payload = {
     email: form.email,
     password: form.password,
     name: form.name,
     maritalStatus: form.maritalStatus,
-    marriageDate: form.marriageDate || null,       // 빈칸이면 null
+    marriageDate: form.marriageDate || null,
     privacyAgreed: form.privacyAgreed,
-    notificationAgreed: form.notificationAgreed,   // 백엔드에 칸이 아직 없어서 지금은 무시됨
+    // 백엔드는 이 값 하나로 '알림 켜기'와 '동의 시각'을 같이 저장해요.
+    // 그래서 스위치를 켜고 수신 동의까지 했을 때만 true로 보내요
+    notificationAgreed: form.alarmOn && form.mailAgreed,
   }
 
   loading.value = true
   try {
     await signup(payload)
+    // 가입한 이메일·비밀번호로 바로 로그인해 줘요 (실패하면 완료 화면에서 로그인하기 버튼)
+    try {
+      await auth.login(form.email, form.password)
+      loggedIn.value = true
+    } catch {
+      loggedIn.value = false
+    }
+    form.password = ''
+    form.passwordConfirm = ''
     done.value = true
+    ui.toast('가입했어요')
   } catch (err) {
-    // 서버가 보낸 ApiResponse 실패 응답을 화면에 나눠서 보여 줌
+    // 서버가 보낸 실패 응답을 칸별로 나눠서 보여 줘요
     if (err.code === 'INVALID_INPUT' && err.errors) {
-      err.errors.forEach((e) => { errors[e.field] = e.reason })   // 칸별 오류
+      err.errors.forEach((e) => { errors[e.field] = e.reason })
     } else if (err.code === 'DUPLICATE_EMAIL') {
       errors.email = err.message
     } else if (err.code === 'MARRIAGE_DATE_REQUIRED') {
       errors.marriageDate = err.message
     } else {
-      serverMessage.value = err.message                           // 그 밖의 오류
+      serverMessage.value = err.message
     }
   } finally {
     loading.value = false
   }
 }
 
+// 이메일 중복 확인 (GET /auth/check-email)
 async function onCheckEmail() {
   delete errors.email
   emailOkMessage.value = ''
@@ -159,10 +265,8 @@ async function onCheckEmail() {
     errors.email = '이메일을 입력해 주세요.'
     return
   }
-
-  // 이메일 형식 검사 (글자@글자.글자)            ← 추가
-  const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
-  if (!emailPattern.test(form.email)) {
+  // 이메일 형식 검사 (글자@글자.글자)
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email)) {
     errors.email = '이메일 형식이 올바르지 않습니다.'
     return
   }
@@ -172,7 +276,7 @@ async function onCheckEmail() {
     const res = await checkEmail(form.email)
     emailOkMessage.value = res.message
   } catch (err) {
-    // 칸별 오류(errors)가 오면 그 문구를, 아니면 전체 문구를 보여 줌   ← 바뀜
+    // 칸별 오류가 오면 그 문구를, 아니면 전체 문구를 보여 줘요
     errors.email = err.errors?.[0]?.reason || err.message
   } finally {
     checkingEmail.value = false
@@ -181,66 +285,45 @@ async function onCheckEmail() {
 </script>
 
 <style scoped>
-.page {
-  padding: 40px 20px;
-}
+.su{display:grid;grid-template-columns:232px minmax(0,1fr);align-items:start;gap:32px;max-width:980px;margin:0 auto}
+.su__nav{position:sticky;top:calc(var(--hd-h) + 20px);padding:20px}
+.su__nav h2{margin-bottom:14px;font-size:13px;font-weight:800;color:var(--mute)}
+.su__nav li{display:flex;align-items:center;gap:10px;padding:8px 0;font-size:14.5px;font-weight:600;color:var(--mute)}
+.su__nav li i{display:grid;place-items:center;width:26px;height:26px;border:1.5px solid var(--line-strong);border-radius:50%;font-size:12.5px;font-weight:800;font-style:normal;color:var(--mute);transition:all .15s}
+.su__nav li i .ic{font-size:14px;stroke-width:3}
+.su__nav li.is-done{color:var(--ink)}
+.su__nav li.is-done i{border-color:var(--ok-solid);background:var(--ok-solid);color:#fff}
+.su__nav p{margin-top:14px;padding-top:14px;border-top:1px solid var(--line-2);font-size:13px;color:var(--mute)}
+.fsec{padding:28px}
+.fsec__head{display:flex;align-items:center;gap:12px;margin-bottom:22px}
+.fsec__n{display:grid;place-items:center;width:30px;height:30px;border-radius:9px;background:var(--brand);color:#fff;font-size:14px;font-weight:800}
+.fsec__head h2{font-size:19px;font-weight:800;letter-spacing:-.015em;color:var(--ink)}
+.fsec__head p{margin-left:auto;font-size:13px;color:var(--mute)}
+.fgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+.fgrid .span-2{grid-column:span 2}
+.check-btn{height:46px}
+.sub-box{margin-top:16px;padding:18px;border:1px solid var(--line-2);border-radius:12px;background:var(--n-25);display:flex;flex-direction:column;gap:18px}
+.terms{border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.terms__all{padding:16px 18px;border-bottom:1px solid var(--line);background:var(--n-25)}
+.terms__all .check__t{font-size:15.5px;font-weight:800}
+.terms li{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:14px 18px;border-bottom:1px solid var(--line-2)}
+.terms li:last-child{border-bottom:0}
+.agree-msg{margin-top:10px}
+.form-foot{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-top:8px}
+.done{max-width:520px;margin:48px auto;padding:48px 40px;text-align:center}
+.done__mark{display:grid;place-items:center;width:64px;height:64px;margin:0 auto 20px;border-radius:50%;background:var(--ok-bg);color:var(--ok-solid);font-size:30px}
+.done__mark .ic{stroke-width:2.6}
+.done h1{font-size:26px;font-weight:800;letter-spacing:-.025em;color:var(--ink)}
+.done p{margin-top:10px;font-size:15.5px;color:var(--sub)}
+.done__act{display:flex;flex-direction:column;gap:10px;margin-top:28px}
 
-.signup {
-  max-width: 440px;
-  margin: 0 auto;
-  padding: 32px;
+/* 화면 너비에 따라 */
+@media (max-width:900px){
+  .su{grid-template-columns:minmax(0,1fr)}
+  .su__nav{display:none}
 }
-
-h1 {
-  text-align: center;
-  font-size: 25px;
-}
-
-.agree { 
-  margin-top: 20px; 
-  border: 1px solid 
-  var(--line); 
-  border-radius: 10px; 
-  padding: 12px 14px; 
-  font-size: 14px; 
-}
-
-.agree label { 
-  display: flex; 
-  gap: 8px; 
-  align-items: center; 
-  padding: 3px 0; 
-}
-
-.agree .all { 
-  font-weight: 700; 
-  border-bottom: 1px solid 
-  var(--line); 
-  padding-bottom: 8px; 
-  margin-bottom: 6px; 
-}
-
-.check-btn {
-  white-space: nowrap;   /* "중복 확인" 글자가 두 줄로 안 꺾이게 */
-}
-
-.server {
-  margin-top: 12px; 
-  text-align: center; 
-}
-
-.submit { 
-  margin-top: 20px; 
-}
-
-.done { 
-  text-align: center; 
-  padding: 24px 0; 
-}
-
-.done-title { 
-  font-size: 18px; 
-  font-weight: 700; 
-  margin-bottom: 6px; 
+@media (max-width:640px){
+  .fgrid{grid-template-columns:minmax(0,1fr)}
+  .fgrid .span-2{grid-column:auto}
 }
 </style>
