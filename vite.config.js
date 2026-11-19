@@ -10,6 +10,8 @@ export default defineConfig({
       '/auth': 'http://localhost:8080',
       '/api': 'http://localhost:8080',
       '/users' : 'http://localhost:8080',
+      '/input-fields' : 'http://localhost:8080',
+      '/common' : 'http://localhost:8080',
     },
   },
 })
