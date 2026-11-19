@@ -309,3 +309,39 @@ main.page>.card{padding:24px}
   .ef__pair{grid-template-columns:minmax(0,1fr)}
   .ef__one{width:100%}
 }
+
+/* ---------- 12. 공고 목록 ---------- */
+.search{position:relative;width:320px;flex-shrink:0}
+.search>.ic{position:absolute;left:14px;top:50%;transform:translateY(-50%);font-size:18px;color:var(--faint);pointer-events:none}
+.search .input{height:44px;padding-left:42px;border-radius:12px}
+.toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:16px}
+.nlist{overflow:hidden}
+.nlist__head,.nrow{display:grid;grid-template-columns:96px minmax(0,1fr) 92px 172px 18px;align-items:center;gap:16px;padding:0 20px}
+.nlist__head{height:44px;border-bottom:1px solid var(--line);background:var(--n-25);font-size:12.5px;font-weight:700;color:var(--mute)}
+.nrow{position:relative;width:100%;padding-top:18px;padding-bottom:18px;border:0;border-bottom:1px solid var(--line-2);background:#fff;text-align:left;transition:background .12s}
+.nrow:last-child{border-bottom:0}
+.nrow:hover{background:var(--n-25)}
+.nrow.is-selected{background:var(--brand-50)}
+.nrow.is-selected::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--brand)}
+.nrow__d small{display:block;margin-top:6px;font-size:12.5px;color:var(--mute);font-variant-numeric:tabular-nums}
+.nrow__tags{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px}
+.nrow__title{font-size:16px;font-weight:700;line-height:1.45;letter-spacing:-.01em;color:var(--ink)}
+.nrow__org{margin-top:2px;font-size:13.5px;color:var(--mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nrow__ch{font-size:13.5px;color:var(--sub)}
+.nrow__v small{display:block;margin-top:5px;padding-left:2px;font-size:12.5px;color:var(--mute)}
+.nrow__v .lock{display:inline-flex;align-items:center;gap:5px;font-size:13px;color:var(--faint)}
+.nrow__v .lock .ic{font-size:14px}
+.nrow>.ic{font-size:18px;color:var(--faint)}
+.nlist__foot{display:flex;align-items:center;justify-content:space-between;padding:14px 20px;border-top:1px solid var(--line);background:var(--n-25);font-size:13px;color:var(--mute)}
+
+@media (max-width:900px){
+  .search{width:100%}
+}
+@media (max-width:640px){
+  .nlist__head{display:none}
+  .nrow{grid-template-columns:minmax(0,1fr) 18px;gap:10px 12px}
+  .nrow__d{display:flex;align-items:center;gap:8px;grid-column:1/-1}
+  .nrow__d small{margin:0}
+  .nrow__ch{display:none}
+  .nrow__v{grid-column:1}
+}
