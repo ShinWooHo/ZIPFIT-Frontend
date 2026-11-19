@@ -345,3 +345,66 @@ main.page>.card{padding:24px}
   .nrow__ch{display:none}
   .nrow__v{grid-column:1}
 }
+
+
+/* ---------- 13. 공고 상세 ---------- */
+/* 머리말: 태그·제목·기관 + 핵심 정보 4칸 */
+.dh{padding:28px;margin-bottom:24px}
+.dh__top{display:flex;align-items:flex-start;justify-content:space-between;gap:24px}
+.dh__tags{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-bottom:12px}
+.dh__title{font-size:26px;font-weight:800;line-height:1.35;letter-spacing:-.025em;color:var(--ink)}
+.dh__org{margin-top:6px;font-size:14.5px;color:var(--mute)}
+.dh__act{display:flex;gap:8px;flex-shrink:0}
+.dh__meta{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;margin-top:22px;border:1px solid var(--line-2);border-radius:14px;background:var(--line-2);overflow:hidden}
+.dh__meta>div{display:flex;gap:12px;padding:14px 16px;background:var(--n-25);min-width:0}
+.dh__meta .ic{margin-top:3px;font-size:18px;color:var(--brand)}
+.dh__meta dt{font-size:12.5px;color:var(--mute)}
+.dh__meta dd{font-size:15px;font-weight:700;color:var(--ink)}
+/* 신청 조건: 번호·이름·기준 + 공고문 원문 문장 */
+.conds>li{padding:20px 24px;border-bottom:1px solid var(--line-2)}
+.conds>li:last-child{border-bottom:0}
+.cond__top{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.cond__label{display:flex;align-items:center;gap:10px;font-size:16px;font-weight:700;color:var(--ink)}
+.cond__n{display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--n-100);font-size:12.5px;font-weight:800;color:var(--sub);font-variant-numeric:tabular-nums}
+.cond__val{font-size:14px;font-weight:700;color:var(--sub);text-align:right}
+.quote{margin-top:12px;padding:12px 16px 12px 18px;border-left:3px solid var(--brand-200);border-radius:0 10px 10px 0;background:var(--n-25)}
+.quote p{font-size:14.5px;line-height:1.6;color:var(--n-700)}
+.quote cite{display:flex;align-items:center;gap:6px;margin-top:8px;font-size:13px;font-style:normal;color:var(--mute)}
+.quote cite .ic{font-size:14px}
+/* 일정 3칸, 공급 정보 표 */
+.sched{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;margin:20px 24px 24px;border:1px solid var(--line-2);border-radius:12px;background:var(--line-2);overflow:hidden}
+.sched>div{padding:14px 16px;background:#fff}
+.sched dt{font-size:12.5px;color:var(--mute)}
+.sched dd{margin-top:2px;font-size:15px;font-weight:700;color:var(--ink)}
+.utable{font-size:14.5px}
+.utable th{padding:10px 24px;border-bottom:1px solid var(--line);background:var(--n-25);font-size:12.5px;font-weight:700;color:var(--mute);text-align:left}
+.utable td{padding:14px 24px;border-bottom:1px solid var(--line-2);vertical-align:top}
+.utable tr:last-child td{border-bottom:0}
+.utable th,.utable td.num{white-space:nowrap}  /* 좁은 화면에서 '공급 호수', '148호'가 두 줄로 쪼개지지 않게 */
+.utable td:first-child{min-width:104px}        /* '전용 36㎡'가 한 줄에 들어가게 */
+/* 옆 칸: 내 판정 자리 + 신청 버튼, 챗봇 안내 */
+.vc__lock{margin:16px 24px 0;padding:22px 20px;border:1px dashed var(--line-strong);border-radius:14px;background:var(--n-25);text-align:center}
+.vc__lock .ic{margin:0 auto 8px;font-size:24px;color:var(--faint)}
+.vc__lock b{display:block;font-size:15px;color:var(--ink)}
+.vc__lock p{margin:4px 0 14px;font-size:13.5px;color:var(--mute)}
+.vc__lock p:last-child{margin-bottom:0}
+.vc__foot{display:flex;flex-direction:column;gap:12px;margin-top:16px;padding:16px 24px 20px;border-top:1px solid var(--line-2)}
+.tip{display:flex;gap:14px;padding:20px}
+.tip__ic{display:grid;place-items:center;flex-shrink:0;width:42px;height:42px;border-radius:12px;background:var(--brand-50);color:var(--brand);font-size:20px}
+.tip b{display:block;font-size:15px;color:var(--ink)}
+.tip p{margin:2px 0 12px;font-size:13.5px;color:var(--mute)}
+
+@media (max-width:900px){
+  .dh__top{flex-direction:column}
+  .dh__meta{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media (max-width:640px){
+  .dh{padding:20px}
+  .dh__title{font-size:22px}
+  .dh__act{flex-direction:column;width:100%}
+  .conds>li{padding:18px 20px}
+  .cond__top{flex-direction:column;align-items:flex-start;gap:6px}
+  .cond__val{padding-left:34px;text-align:left}
+  .sched{grid-template-columns:minmax(0,1fr);margin:16px 20px 20px}
+  .utable th,.utable td{padding-left:16px;padding-right:16px}
+}

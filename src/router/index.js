@@ -15,11 +15,11 @@ const routes = [
     { path: '/login', component: LoginView },                                // 로그인
     { path: '/signup', component: SignupView },                              // 회원가입
     { path: '/my', component: MyView, meta: { requiresAuth: true } },        // my (계정·추가 정보·알림·탈퇴)
-        { path: '/notifications', redirect: '/my?go=me-alarm' },                 // 예전 알림 설정 주소 → my의 알림 구역
+    { path: '/notifications', redirect: '/my?go=me-alarm' },                 // 예전 알림 설정 주소 → my의 알림 구역
     { path: '/notices', component: NoticesView },                            // 공고 찾기 (목록)
     { path: '/notices/:id', component: NoticeDetailView, meta: { requiresAuth: true } }, // 공고 상세 (로그인)
     // 앞으로 만들 화면: /chatbot(로그인)
-    { path: '/:pathMatch(.*)*', component: NotFoundView },                   // 위에 없는 주소 전부 -> 꼭 맨 마지막에 둬요                   // 위에 없는 주소 전부 -> 꼭 맨 마지막에 둬요
+    { path: '/:pathMatch(.*)*', component: NotFoundView },                   // 위에 없는 주소 전부 -> 꼭 맨 마지막에 둬요
 ]
 
 const router = createRouter({
