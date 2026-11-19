@@ -43,8 +43,8 @@
       </button>
     </div>
 
-    <!-- ≡ 버튼을 누르면 펼쳐지는 메뉴 -->
-    <div class="drawer" :class="{ 'is-open': drawerOpen }">
+    <!-- ≡ 버튼을 누르면 펼쳐지는 메뉴 (안의 링크·버튼을 누르면 닫혀요. 지금 보는 화면 링크를 눌러도) -->
+    <div class="drawer" :class="{ 'is-open': drawerOpen }" @click="drawerOpen = false">
       <RouterLink v-for="item in NAV" :key="item.to" :to="item.to">{{ item.label }}</RouterLink>
       <template v-if="auth.isLoggedIn">
         <RouterLink to="/my">my</RouterLink>

@@ -225,15 +225,10 @@ main{flex:1}
 }
 
 /* ---------- 10. 예전 화면용 (임시) ---------- */
-/* 로그인·회원가입·알림 설정 화면을 v4로 바꾸면 이 블록은 지워요 */
-:root{--blue:var(--brand);--blue-dark:var(--brand-hover);--blue-light:var(--brand-50)}
+/* 예전 알림 설정 화면(NotificationSettingsView.vue, 지금은 주소 연결 없음)이 쓰는 것만 남겨요. 그 화면을 지울 때 같이 지워요 */
+/* 단, .text-error는 my 구역의 '불러오지 못했어요' 안내에서도 쓰니까 그때도 남겨요 */
+:root{--blue:var(--brand)}
 main.page>.card{padding:24px}
-.btn:not([class*="btn-"]){border-color:var(--line-strong);background:#fff;color:var(--ink)}
-.btn-primary{background:var(--brand);border-color:var(--brand);color:#fff}
-.btn-primary:hover{background:var(--brand-hover)}
-.btn-block{width:100%}
-.text-sub{color:var(--sub)}
-.text-mute{color:var(--mute);font-size:13px}
 .text-error{color:var(--no);font-size:13px}
 .text-ok{color:var(--ok);font-size:13px}
 
