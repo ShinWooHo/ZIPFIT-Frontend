@@ -121,13 +121,13 @@
               </div>
             </section>
 
-            <!-- 챗봇: 아직 없어서 준비 중 -->
+            <!-- 챗봇: 누르면 이 공고의 '공고 질문' 탭으로 열려요 -->
             <div class="card tip">
               <span class="tip__ic"><AppIcon name="bot" /></span>
               <div>
                 <b>조건이 헷갈리나요?</b>
                 <p>이 공고문을 근거로 챗봇이 답해 드려요.</p>
-                <button type="button" class="btn btn--soft btn--sm" disabled>챗봇 준비 중</button>
+                <RouterLink class="btn btn--soft btn--sm" :to="`/chatbot?notice=${n.noticeId}`">챗봇에게 묻기</RouterLink>
               </div>
             </div>
           </aside>

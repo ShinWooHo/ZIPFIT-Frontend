@@ -8,6 +8,7 @@ import NoticesView from "../views/notice/NoticesView.vue";
 import NoticeDetailView from "../views/notice/NoticeDetailView.vue";
 import NotFoundView from "../views/NotFoundView.vue";
 import ShNoticeUploadView from "../views/admin/ShNoticeUploadView.vue"; // SH 공고문을 등록하는 관리자 화면
+import ChatbotView from "../views/chatbot/ChatbotView.vue";
 
 // 주소 <-> 화면 연결 목록
 // meta.requiresAuth: true 면 로그인해야 들어갈 수 있는 화면
@@ -20,7 +21,7 @@ const routes = [
     { path: '/notices', component: NoticesView },                            // 공고 찾기 (목록)
     { path: '/notices/:id', component: NoticeDetailView, meta: { requiresAuth: true } }, // 공고 상세 (로그인)
     { path: '/admin/sh-notices', component: ShNoticeUploadView },            // 관리자 SH PDF 등록
-    // 앞으로 만들 화면: /chatbot(로그인)
+    { path: '/chatbot', component: ChatbotView, meta: { requiresAuth: true } }, // 챗봇 (로그인, ?notice=번호면 그 공고 질문으로)
     { path: '/:pathMatch(.*)*', component: NotFoundView },                   // 위에 없는 주소 전부 -> 꼭 맨 마지막에 둬요
 ]
 
