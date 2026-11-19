@@ -79,7 +79,7 @@ input {
 
 input:focus { 
     outline: none; 
-    border-color: var(--blue); 
+    border-color: var(--brand);
 }
 
 input:disabled { 
