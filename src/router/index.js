@@ -3,18 +3,19 @@ import { useAuthStore } from "../stores/auth";
 import HomeView from "../views/HomeView.vue";
 import SignupView from "../views/user/SignupView.vue";
 import LoginView from "../views/user/LoginView.vue";
-import NotificationSettingsView from "../views/settings/NotificationSettingsView.vue";
+import MyView from "../views/user/MyView.vue";
 import NotFoundView from "../views/NotFoundView.vue";
 
 // 주소 <-> 화면 연결 목록
 // meta.requiresAuth: true 면 로그인해야 들어갈 수 있는 화면
 const routes = [
-    { path: '/', component: HomeView }, // 홈 화면 만들면 바꿀 예정 (PR 2)
-    { path: '/login', component: LoginView }, // 로그인
-    { path: '/signup', component: SignupView }, // 회원가입
-    { path: '/notifications', component: NotificationSettingsView, meta: { requiresAuth: true } }, // 알림 설정 (my 화면에 합칠 예정)
-    // 앞으로 만들 화면: /notices, /notices/:id(로그인), /my(로그인), /chatbot(로그인)
-    { path: '/:pathMatch(.*)*', component: NotFoundView }, // 위에 없는 주소 전부 -> 꼭 맨 마지막에 둬요
+    { path: '/', component: HomeView },                                      // 홈
+    { path: '/login', component: LoginView },                                // 로그인
+    { path: '/signup', component: SignupView },                              // 회원가입
+    { path: '/my', component: MyView, meta: { requiresAuth: true } },        // my (계정·추가 정보·알림·탈퇴)
+    { path: '/notifications', redirect: '/my?go=me-alarm' },                 // 예전 알림 설정 주소 → my의 알림 구역
+    // 앞으로 만들 화면: /notices, /notices/:id(로그인), /chatbot(로그인)
+    { path: '/:pathMatch(.*)*', component: NotFoundView },                   // 위에 없는 주소 전부 -> 꼭 맨 마지막에 둬요
 ]
 
 const router = createRouter({
@@ -24,6 +25,7 @@ const router = createRouter({
     scrollBehavior(to, from, savedPosition) {
         if (savedPosition) return savedPosition
         if (to.hash) return { el: to.hash, top: 72 } // 머리말(64px)에 안 가리게 조금 띄움
+        if (to.query.go) return false // /my?go=me-alarm처럼 구역을 정해 오면 MyView가 스크롤해요 (여기서 맨 위로 올리면 그 스크롤이 취소돼요)
         return { top: 0 }
     },
 })
