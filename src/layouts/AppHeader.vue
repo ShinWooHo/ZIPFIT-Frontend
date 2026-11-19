@@ -11,10 +11,11 @@
         <span class="logo__name">집핏</span>
         <span class="logo__tag">공공임대 신청 자격 확인</span>
       </RouterLink>
+    
 
       <!-- 위쪽 메뉴 (지금 보는 메뉴에 보라 밑줄) -->
       <nav class="nav" aria-label="주 메뉴">
-        <RouterLink v-for="item in NAV" :key="item.to" :to="item.to"
+        <RouterLink v-for="item in navItems" :key="item.to" :to="item.to"
                     class="nav__a" :class="{ 'is-active': isActive(item.to) }">
           {{ item.label }}
         </RouterLink>
@@ -45,7 +46,7 @@
 
     <!-- ≡ 버튼을 누르면 펼쳐지는 메뉴 (안의 링크·버튼을 누르면 닫혀요. 지금 보는 화면 링크를 눌러도) -->
     <div class="drawer" :class="{ 'is-open': drawerOpen }" @click="drawerOpen = false">
-      <RouterLink v-for="item in NAV" :key="item.to" :to="item.to">{{ item.label }}</RouterLink>
+      <RouterLink v-for="item in navItems" :key="item.to" :to="item.to">{{ item.label }}</RouterLink>
       <template v-if="auth.isLoggedIn">
         <RouterLink to="/my">my</RouterLink>
         <button type="button" @click="logout">로그아웃</button>
@@ -59,11 +60,12 @@
 </template>
 
 <script setup>
-import { ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '../stores/auth'
 import { useUiStore } from '../stores/ui'
 import AppIcon from '../components/common/AppIcon.vue'
+import { hasAdminRole } from '../utils/adminRole' // 관리자에게만 SH 등록 메뉴를 보여 줘요 (실제 권한은 백엔드가 검사)
 
 // 위쪽 메뉴 목록 (주소, 이름)
 const NAV = [
@@ -71,6 +73,8 @@ const NAV = [
   { to: '/notices', label: '공고 찾기' },
   { to: '/chatbot', label: '챗봇' },
 ]
+// 관리자만 보는 메뉴
+const ADMIN_NAV = { to: '/admin/sh-notices', label: 'SH 공고 등록' }
 
 const auth = useAuthStore()
 const ui = useUiStore()       // 알림창(토스트)
@@ -78,6 +82,9 @@ const route = useRoute()      // 지금 주소 (읽기용)
 const router = useRouter()    // 주소 이동용
 const drawerOpen = ref(false) // 좁은 화면 메뉴가 열렸는지
 const loggingOut = ref(false)
+
+// 보여 줄 메뉴: 관리자로 로그인했으면 'SH 공고 등록'을 뒤에 붙여요
+const navItems = computed(() => (hasAdminRole(auth.accessToken) ? [...NAV, ADMIN_NAV] : NAV))
 
 // 지금 보는 메뉴인지: 홈은 주소가 딱 '/'일 때만, 나머지는 그 주소로 시작하면 (/notices/3도 '공고 찾기')
 function isActive(to) {
@@ -126,6 +133,7 @@ async function logout() {
   .nav,.hd__right{display:none}
   .hd__menu{display:grid;margin-left:auto}
 }
+
 /* 넓은 화면으로 돌아오면 열려 있던 메뉴는 숨겨요 */
 @media (min-width:901px){ .drawer.is-open{display:none} }
 </style>

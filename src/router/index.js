@@ -7,6 +7,7 @@ import MyView from "../views/user/MyView.vue";
 import NoticesView from "../views/notice/NoticesView.vue";
 import NoticeDetailView from "../views/notice/NoticeDetailView.vue";
 import NotFoundView from "../views/NotFoundView.vue";
+import ShNoticeUploadView from "../views/admin/ShNoticeUploadView.vue"; // SH 공고문을 등록하는 관리자 화면
 
 // 주소 <-> 화면 연결 목록
 // meta.requiresAuth: true 면 로그인해야 들어갈 수 있는 화면
@@ -18,6 +19,7 @@ const routes = [
     { path: '/notifications', redirect: '/my?go=me-alarm' },                 // 예전 알림 설정 주소 → my의 알림 구역
     { path: '/notices', component: NoticesView },                            // 공고 찾기 (목록)
     { path: '/notices/:id', component: NoticeDetailView, meta: { requiresAuth: true } }, // 공고 상세 (로그인)
+    { path: '/admin/sh-notices', component: ShNoticeUploadView },            // 관리자 SH PDF 등록
     // 앞으로 만들 화면: /chatbot(로그인)
     { path: '/:pathMatch(.*)*', component: NotFoundView },                   // 위에 없는 주소 전부 -> 꼭 맨 마지막에 둬요
 ]
@@ -25,6 +27,7 @@ const routes = [
 const router = createRouter({
     history: createWebHistory(), // 주소를 /signup처럼 깔끔하게 (# 없이)
     routes,
+
     // 화면을 옮기면 맨 위로, 뒤로 가기면 보던 위치로, #main 같은 주소면 그 위치로
     scrollBehavior(to, from, savedPosition) {
         if (savedPosition) return savedPosition
@@ -44,3 +47,4 @@ router.beforeEach((to) => {
 })
 
 export default router
+
