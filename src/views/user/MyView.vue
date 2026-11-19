@@ -47,13 +47,11 @@
             </div>
           </MySection>
 
-          <!-- 내 추가 정보: 4단계에서 채워요 -->
-          <MySection id="me-profile" title="내 추가 정보" desc="판정에 쓰는 8가지 값이에요.">
-            <p class="mute">4단계에서 만들어요.</p>
-          </MySection>
+          <!-- 내 추가 정보: 항목·저장은 실제 API, 안내 문구·확인 사이트는 정적 (ProfileSection.vue) -->
+          <ProfileSection @loaded="onSectionLoaded" />
 
           <!-- 새 공고 알림: 켜기·끄기는 실제 API, 관심 지역·유형은 정적 (AlarmSection.vue) -->
-          <AlarmSection />
+          <AlarmSection @loaded="onSectionLoaded" />
 
           <!-- 회원 탈퇴: 실제 API (DELETE /users/me) -->
           <MySection id="me-leave" title="회원 탈퇴" desc="탈퇴하면 저장한 정보가 모두 지워져요.">
@@ -78,6 +76,7 @@ import AppIcon from '../../components/common/AppIcon.vue'
 import MySection from '../../components/my/MySection.vue'
 import { useAuthStore } from '../../stores/auth'
 import AlarmSection from '../../components/my/AlarmSection.vue'
+import ProfileSection from '../../components/my/ProfileSection.vue'
 import { useUiStore } from '../../stores/ui'
 import { withdraw } from '../../api/user'
 
@@ -109,14 +108,27 @@ function go(id) {
   document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
 }
 
-// 홈의 "my에서 추가 정보 입력하기"처럼 /my?go=me-profile 로 오면 그 구역으로 이동
-onMounted(async () => {
+// /my?go=me-alarm 처럼 구역을 정해서 오면, 서버 값을 불러오는 구역(추가 정보·알림)이 다 그려진 뒤에 이동해요
+// (먼저 이동하면, 위 구역이 불러온 내용만큼 길어지면서 목표 구역이 아래로 밀려나요)
+const LOADING_SECTIONS = 2 // ProfileSection, AlarmSection
+let loadedCount = 0
+let pendingGo = null
+
+onMounted(() => {
   const target = route.query.go
   if (typeof target === 'string' && MENU.some((m) => m.id === target)) {
-    await nextTick()
-    go(target)
+    active.value = target // 메뉴 표시는 바로 바꾸고
+    pendingGo = target    // 이동은 구역들을 다 불러온 뒤에
   }
 })
+
+async function onSectionLoaded() {
+  loadedCount += 1
+  if (loadedCount < LOADING_SECTIONS || !pendingGo) return
+  await nextTick() // 불러온 내용이 화면에 그려진 다음에
+  go(pendingGo)
+  pendingGo = null
+}
 
 // 회원 탈퇴: 확인창 → DELETE /users/me → 로그인 상태 지우고 홈으로
 function askWithdraw() {

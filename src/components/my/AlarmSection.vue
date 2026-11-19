@@ -65,6 +65,8 @@ import { useUiStore } from '../../stores/ui'
 
 const ui = useUiStore()
 
+const emit = defineEmits(['loaded']) // 처음 불러오기가 끝나면 my 화면에 알려요 (?go= 이동을 그 뒤에 해요)
+
 // 서버 값 (GET /users/me/notification-setting). 칸 이름을 서버와 똑같이 맞춰요
 const setting = reactive({ newNoticeYn: false, recommendYn: false, contact: '', consentAt: null })
 const loaded = ref(false)    // 처음 불러오기가 끝났는지
@@ -94,6 +96,8 @@ async function load() {
     loaded.value = true
   } catch (err) {
     loadError.value = err.message || '알림 설정을 불러오지 못했어요.'
+  } finally {
+    emit('loaded')
   }
 }
 
