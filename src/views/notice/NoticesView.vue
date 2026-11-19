@@ -13,13 +13,13 @@
         </label>
       </div>
 
-      <!-- 판정이 안 보이는 이유 안내 (로그인·추가 정보 저장 여부는 실제 값) -->
-      <div v-if="viewer === 'guest'" class="callout" style="margin-bottom:16px">
+      <!-- 판정이 안 보이는 이유 안내 (로그인·추가 정보 저장 여부는 실제 값). 다 확인한 뒤에 보여 줘요 (다른 안내가 잠깐 보였다 바뀌지 않게) -->
+      <div v-if="loaded && viewer === 'guest'" class="callout" style="margin-bottom:16px">
         <AppIcon name="info" />
         <div><b>로그인하면 공고마다 내 판정 결과가 보여요.</b><br>지금은 공고 목록만 볼 수 있어요.</div>
         <RouterLink class="btn btn--primary btn--sm callout__act" to="/login?redirect=/notices">로그인</RouterLink>
       </div>
-      <div v-else-if="viewer === 'noinfo'" class="callout callout--warn" style="margin-bottom:16px">
+      <div v-else-if="loaded && viewer === 'noinfo'" class="callout callout--warn" style="margin-bottom:16px">
         <AppIcon name="alert" />
         <div><b>추가 정보를 넣으면 판정 결과가 보여요.</b><br>소득·자산 같은 8가지만 넣으면 돼요.</div>
         <RouterLink class="btn btn--primary btn--sm callout__act" to="/my?go=me-profile">my에서 입력하기</RouterLink>
@@ -61,7 +61,7 @@
           <div style="min-width:0">
             <div class="nrow__tags"><NoticeTags :notice="n" /></div>
             <div class="nrow__title">{{ n.title }}</div>
-            <div class="nrow__org">{{ n.org }} · {{ place(n) }} · <span class="num">{{ n.supplyCount.toLocaleString('ko-KR') }}호</span></div>
+            <div class="nrow__org">{{ n.source }} · {{ place(n) }} · <span class="num">{{ n.supplyCount.toLocaleString('ko-KR') }}호</span></div>
           </div>
           <div class="nrow__ch">{{ n.applyChannels.join(' · ') }}</div>
           <!-- 내 판정: 판정 API(14번)가 아직 없어서 2단계에서 예시로 채워요 -->
@@ -95,7 +95,7 @@ import { period } from '../../utils/format'
 const auth = useAuthStore()
 
 const notices = ref([])       // 공고 (지금은 예시 데이터)
-const loaded = ref(false)
+const loaded = ref(false)     // 공고와 추가 정보를 다 확인했는지
 const loadError = ref('')
 const hasProfile = ref(false) // 추가 정보를 저장했는지 (실제 API로 확인)
 
@@ -122,7 +122,7 @@ const place = (n) => (n.area.startsWith(n.region) ? n.area : `${n.region} ${n.ar
 const list = computed(() => {
   const word = q.value.toLowerCase()
   return notices.value
-    .filter((n) => !word || [n.title, n.org, n.noticeNo, n.region, n.area].join(' ').toLowerCase().includes(word))
+    .filter((n) => !word || [n.title, n.source, n.noticeNo, n.region, n.area].join(' ').toLowerCase().includes(word))
     .filter((n) => (!type.value || n.supplyType === type.value)
       && (!region.value || n.region === region.value)
       && (!target.value || n.target === target.value))
@@ -146,8 +146,6 @@ onMounted(async () => {
     notices.value = res.data
   } catch (err) {
     loadError.value = err.message || '공고를 불러오지 못했어요.'
-  } finally {
-    loaded.value = true
   }
 
   // 로그인했으면 추가 정보를 저장했는지 실제 API로 확인해요 (판정을 보여 줄지 정하려고)
@@ -159,5 +157,7 @@ onMounted(async () => {
       hasProfile.value = false
     }
   }
+
+  loaded.value = true // 공고와 추가 정보를 다 확인한 뒤에 화면을 그려요
 })
 </script>

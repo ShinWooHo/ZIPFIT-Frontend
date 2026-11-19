@@ -5,7 +5,7 @@
       <DdayBadge :end="notice.applyEndDate" />
     </div>
     <h3 class="ncard__title">{{ notice.title }}</h3>
-    <p class="ncard__org">{{ notice.org }} · {{ place }}</p>
+      <p class="ncard__org">{{ notice.source }} · {{ place }}</p>
     <div class="ncard__bot">
       <span class="ncard__period"><AppIcon name="calendar" />{{ period(notice.applyStartDate, notice.applyEndDate) }}</span>
       <!-- 판정 API가 생기면 여기에 내 판정 배지(충족·확인 필요·불충족)를 보여 줘요. 지금은 공급 호수 -->
