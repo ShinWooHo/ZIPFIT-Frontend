@@ -34,3 +34,24 @@ export function daysFromToday(n) {
     const pad = (v) => String(v).padStart(2, '0')
     return `${t.getFullYear()}-${pad(t.getMonth() + 1)}-${pad(t.getDate())}`
 }
+
+// 원 단위 금액을 읽기 쉬운 말로 (금액 단위는 원, 11-25 결정)
+// 3000000 → '300만원', 254000000 → '2억 5,400만원', 1500 → '1,500원'
+export function formatWon(value) {
+    const n = Math.floor(Number(value))
+    if (!Number.isFinite(n)) return ''
+    if (n < 10000) return n.toLocaleString('ko-KR') + '원'
+    const eok = Math.floor(n / 100000000)          // 억
+    const man = Math.floor((n % 100000000) / 10000) // 만
+    const rest = n % 10000                          // 만 아래
+    const parts = []
+    if (eok) parts.push(eok.toLocaleString('ko-KR') + '억')
+    if (man) parts.push(man.toLocaleString('ko-KR') + '만')
+    if (rest) parts.push(rest.toLocaleString('ko-KR'))
+    return parts.join(' ') + '원'
+}
+
+// 숫자만 든 글자에 천 단위 쉼표: '3000000' → '3,000,000' (입력칸에 보여 줄 때)
+export function withComma(digits) {
+    return digits ? digits.replace(/\B(?=(\d{3})+(?!\d))/g, ',') : ''
+}

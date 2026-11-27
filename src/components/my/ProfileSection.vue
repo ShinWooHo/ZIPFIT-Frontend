@@ -66,20 +66,25 @@
 
           <!-- 숫자 2칸: 본인 명의 + 세대 합산('모름' 가능) -->
           <div v-else-if="f.subFields" class="ef__pair">
-            <div class="unit">
-              <span class="unit__p">본인</span>
-              <input class="input" inputmode="numeric" placeholder="0" :value="form[f.subFields[0].key]"
-                     :aria-label="f.label + ' 본인'" @input="setNumber(f.subFields[0].key, $event)">
-              <span class="unit__s">{{ f.unit }}</span>
+            <div class="ef__fam">
+              <div class="unit">
+                <span class="unit__p">본인</span>
+                <input class="input" inputmode="numeric" placeholder="0" :value="shown(f.subFields[0].key)"
+                       :aria-label="f.label + ' 본인'" @input="setNumber(f.subFields[0].key, $event)">
+                <span class="unit__s">{{ f.unit }}</span>
+              </div>
+              <!-- 읽는 법: 3,000,000을 치면 '= 300만원' -->
+              <p v-if="reading(f.subFields[0].key)" class="ef__read">{{ reading(f.subFields[0].key) }}</p>
             </div>
             <div class="ef__fam">
               <div class="unit">
                 <span class="unit__p">세대</span>
-                <input class="input" inputmode="numeric" placeholder="0" :value="form[f.subFields[1].key]"
+                <input class="input" inputmode="numeric" placeholder="0" :value="shown(f.subFields[1].key)"
                        :disabled="unknown[f.subFields[1].key]" :aria-label="f.label + ' 세대'"
                        @input="setNumber(f.subFields[1].key, $event)">
                 <span class="unit__s">{{ f.unit }}</span>
               </div>
+              <p v-if="reading(f.subFields[1].key)" class="ef__read">{{ reading(f.subFields[1].key) }}</p>
               <label class="check ef__unk">
                 <input v-model="unknown[f.subFields[1].key]" type="checkbox" @change="form[f.subFields[1].key] = ''">
                 <span class="check__t">세대 합산 모름</span>
@@ -90,10 +95,11 @@
           <!-- 숫자 1칸 -->
           <div v-else class="ef__one">
             <div class="unit">
-              <input class="input" inputmode="numeric" placeholder="0" :value="form[KEY[f.inputCode]]"
+              <input class="input" inputmode="numeric" placeholder="0" :value="shown(KEY[f.inputCode])"
                      :aria-label="f.label" @input="setNumber(KEY[f.inputCode], $event)">
               <span class="unit__s">{{ f.unit }}</span>
             </div>
+            <p v-if="reading(KEY[f.inputCode])" class="ef__read">{{ reading(KEY[f.inputCode]) }}</p>
           </div>
         </div>
 
@@ -129,6 +135,7 @@ import { getInputFields } from '../../api/inputField'
 import { getProfile, saveProfile } from '../../api/profile'
 import { PROFILE_GUIDE } from '../../constants/profileGuide'
 import { useUiStore } from '../../stores/ui'
+import { formatWon, withComma } from '../../utils/format'
 
 const ui = useUiStore()
 const emit = defineEmits(['loaded']) // 처음 불러오기가 끝나면 my 화면에 알려요 (?go= 이동을 그 뒤에 해요)
@@ -144,6 +151,8 @@ const KEY = {
 }
 // 저장할 때 숫자로 바꾸는 칸
 const NUMBER_KEYS = ['householdSize', 'monthlyIncome', 'totalAssetsSelf', 'totalAssetsHousehold', 'carValueSelf', 'carValueHousehold']
+// 금액 칸 (원 단위, 11-25 결정). 입력칸에는 쉼표를 넣어 보여 주고, 아래에 읽는 법을 보여 줘요
+const MONEY_KEYS = ['monthlyIncome', 'totalAssetsSelf', 'totalAssetsHousehold', 'carValueSelf', 'carValueHousehold']
 
 // 입력칸 값 (숫자 칸도 빈칸을 두려고 글자로 들고 있다가, 저장할 때 숫자로 바꿔요)
 const blank = () => ({
@@ -200,11 +209,22 @@ function fill(p) {
   unknown.carValueHousehold = p.carValueHousehold == null
 }
 
-// 숫자 칸: 숫자만 남겨요
+// 입력칸에 보여 줄 글자: 금액이면 쉼표를 넣어요 (form에는 숫자만 들고 있어요)
+const shown = (key) => (MONEY_KEYS.includes(key) ? withComma(form[key]) : form[key])
+// 금액 읽는 법: '3000000' → '= 300만원' (단위를 헷갈려 300만 넣는 실수를 바로 알아보게)
+const reading = (key) => (MONEY_KEYS.includes(key) && form[key] !== '' ? '= ' + formatWon(form[key]) : '')
+
+// 숫자 칸: 숫자만 남겨요. 금액 칸은 쉼표를 넣어 보여 주고, 커서는 치던 자리에 그대로 둬요
 function setNumber(key, event) {
-  const digits = event.target.value.replace(/[^\d]/g, '')
-  event.target.value = digits
-  form[key] = digits
+  const el = event.target
+  const digitsBeforeCaret = el.value.slice(0, el.selectionStart ?? el.value.length).replace(/[^\d]/g, '').length
+  form[key] = el.value.replace(/[^\d]/g, '')
+  el.value = shown(key)
+  let pos = 0
+  for (let seen = 0; pos < el.value.length && seen < digitsBeforeCaret; pos++) {
+    if (/\d/.test(el.value[pos])) seen++
+  }
+  el.setSelectionRange(pos, pos)
 }
 
 // 학업·직업: '해당없음'은 다른 것과 같이 못 골라요
@@ -285,7 +305,7 @@ async function scrollToTop() {
 
 // 보기 화면 글자
 const labelOf = (f, v) => f.choiceOptions?.find((o) => o.value === v)?.label ?? v
-const won = (v) => (v == null ? '모름' : Number(v).toLocaleString('ko-KR') + '만원')
+const won = (v) => (v == null ? '모름' : formatWon(v)) // 원 단위 → '300만원', '2억 5,400만원'
 function display(f) {
   const p = saved.value
   if (f.inputType === 'DATE') return p.birthDate.replaceAll('-', '.')
@@ -297,3 +317,9 @@ function display(f) {
 
 onMounted(load)
 </script>
+
+<style scoped>
+/* 금액 읽는 법 ('= 300만원') */
+.ef__read{margin:0;font-size:12.5px;font-weight:600;color:var(--brand-hover);font-variant-numeric:tabular-nums}
+.ef__one .ef__read{margin-top:6px}
+</style>
