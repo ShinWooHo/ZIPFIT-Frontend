@@ -113,6 +113,10 @@
         </section>
 
         <aside class="stack">
+          <!-- 이전 대화 (19~21번): 누르면 불러와서 이어서 묻기, 새 대화, 지우기 -->
+          <ChatHistory :sessions="sessions" :active-id="conversation?.sessionId ?? null"
+                       :loading="sessionsLoading" :error="sessionsError" :disabled="busy || !!pendingConsent"
+                       @open="openSession" @remove="removeSession" @new="newChat" @reload="loadSessions" />
           <div class="card">
             <div class="card__body">
               <h2 class="card__title" style="margin-bottom:14px">이렇게 답해요</h2>
@@ -141,11 +145,20 @@
 import { computed, nextTick, reactive, ref, shallowRef, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import AppIcon from '../../components/common/AppIcon.vue'
-import { sendChatMessage } from '../../api/chatbot'
+import ChatHistory from '../../components/chatbot/ChatHistory.vue'
+import { sendChatMessage, getChatSessions, getChatMessages, deleteChatSession } from '../../api/chatbot'
 import { getNotice, getNotices, getExtraQuestions } from '../../api/notice'
 import { CHAT_SUGGESTIONS, CHAT_TABS } from '../../constants/chatbot'
+import { useUiStore } from '../../stores/ui'
 
 const route = useRoute()
+const ui = useUiStore()
+const HELP_WELCOME = CHAT_TABS.find((item) => item.key === 'HELP').welcome
+
+// 이전 대화 목록 (19번)
+const sessions = ref([])
+const sessionsLoading = ref(false)
+const sessionsError = ref('')
 const tab = ref(route.query.notice ? 'NOTICE' : 'HELP')
 const noticeOptions = reactive(new Map())
 const noticeDetails = reactive(new Map())
@@ -167,7 +180,7 @@ function createConversation(welcome) {
   return reactive({ sessionId: null, messages: [{ who: 'bot', text: welcome }], fields: [], answers: {}, fieldError: false })
 }
 
-const help = createConversation(CHAT_TABS.find((item) => item.key === 'HELP').welcome)
+const help = createConversation(HELP_WELCOME)
 const noticeChats = reactive(new Map())
 const currentTab = computed(() => CHAT_TABS.find((item) => item.key === tab.value))
 const conversation = computed(() => tab.value === 'HELP' ? help : noticeChats.get(noticeId.value))
@@ -289,6 +302,7 @@ async function deliver(turn, consent = false) {
       text: data.answer,
       guideLinks: (data.guideLinks ?? []).filter((link) => /^https?:\/\//i.test(link.url)),
     }
+    loadSessions() // 새 대화가 생기거나 마지막 메시지가 바뀌었으니 목록을 다시 받아요
   } catch (error) {
     if (error.code === 'CHAT_CONSENT_REQUIRED' && !consent) {
       active.messages.splice(index, 1)
@@ -314,6 +328,104 @@ function cancelConsent() {
   question.value = request.message
   pendingConsent.value = null
 }
+
+// ---- 이전 대화 (19 목록 · 20 내역 · 21 삭제) ----
+
+// 목록 받기. 실패해도 지금 대화는 그대로 쓸 수 있어요
+async function loadSessions() {
+  sessionsLoading.value = !sessions.value.length // 처음에만 '불러오는 중' (다시 받을 땐 목록을 그대로 둬요)
+  sessionsError.value = ''
+  try {
+    const { data } = await getChatSessions()
+    sessions.value = data ?? []
+  } catch (error) {
+    sessionsError.value = error.message || '대화 목록을 불러오지 못했어요.'
+  } finally {
+    sessionsLoading.value = false
+  }
+}
+
+// 저장된 메시지 → 말풍선 (링크 버튼은 저장되지 않아서 글만 보여요)
+const toBubbles = (messages) => messages.map((m) => ({ who: m.role === 'user' ? 'me' : 'bot', text: m.content }))
+
+// 대화 하나를 열어요. sessionId를 같이 들고 있어서 다음 질문은 그 대화로 이어져요 (18번에 sessionId)
+async function openSession(s) {
+  if (busy.value || pendingConsent.value) return
+  busy.value = true
+  try {
+    const { data } = await getChatMessages(s.sessionId)
+    if (data.conversationType === 'NOTICE' && data.noticeId != null) {
+      const title = data.noticeTitle || `공고 ${data.noticeId}`
+      if (!noticeOptions.has(data.noticeId)) noticeOptions.set(data.noticeId, { noticeId: data.noticeId, title })
+      const active = createConversation(`“${title}” 공고에 대해 물어보세요.`)
+      active.sessionId = data.sessionId
+      active.messages.push(...toBubbles(data.messages))
+      noticeChats.set(data.noticeId, active) // 같은 공고의 열린 대화가 있으면 이걸로 바꿔요
+      tab.value = 'NOTICE'
+      noticeId.value = data.noticeId
+      loadFields(data.noticeId, active)
+    } else {
+      help.sessionId = data.sessionId
+      help.messages = [{ who: 'bot', text: HELP_WELCOME }, ...toBubbles(data.messages)]
+      tab.value = 'HELP'
+    }
+    question.value = ''
+    scrollDown()
+  } catch (error) {
+    ui.toast(error.message || '대화를 불러오지 못했어요')
+  } finally {
+    busy.value = false
+  }
+}
+
+// 새 대화: 지금 탭의 대화만 처음으로 (sessionId를 비우면 18번이 새 대화를 만들어요)
+function newChat() {
+  if (busy.value || pendingConsent.value) return
+  if (tab.value === 'HELP') {
+    help.sessionId = null
+    help.messages = [{ who: 'bot', text: HELP_WELCOME }]
+  } else if (noticeId.value != null) {
+    const title = noticeOptions.get(noticeId.value)?.title
+    const active = createConversation(`“${title}” 공고에 대해 물어보세요.`)
+    noticeChats.set(noticeId.value, active)
+    loadFields(noticeId.value, active)
+  }
+  question.value = ''
+}
+
+// 지우기: 확인창 → 21번. 지금 열려 있는 대화면 그 대화도 처음으로
+function removeSession(s) {
+  ui.openModal({
+    title: '이 대화를 지울까요?',
+    body: '지운 대화는 다시 볼 수 없어요.',
+    ok: '지우기',
+    danger: true,
+    onOk: async () => {
+      try {
+        await deleteChatSession(s.sessionId)
+        if (help.sessionId === s.sessionId) {
+          help.sessionId = null
+          help.messages = [{ who: 'bot', text: HELP_WELCOME }]
+        }
+        for (const [id, chat] of noticeChats) {
+          if (chat.sessionId === s.sessionId) noticeChats.delete(id)
+        }
+        if (tab.value === 'NOTICE' && noticeId.value != null && !noticeChats.has(noticeId.value)) {
+          const title = noticeOptions.get(noticeId.value)?.title
+          const active = createConversation(`“${title}” 공고에 대해 물어보세요.`)
+          noticeChats.set(noticeId.value, active)
+          loadFields(noticeId.value, active)
+        }
+        sessions.value = sessions.value.filter((x) => x.sessionId !== s.sessionId)
+        ui.toast('대화를 지웠어요')
+      } catch (error) {
+        ui.toast(error.message || '대화를 지우지 못했어요')
+      }
+    },
+  })
+}
+
+loadSessions()
 
 watch(noticeId, (id) => {
   const notice = notices.value.find((item) => item.noticeId === id)
