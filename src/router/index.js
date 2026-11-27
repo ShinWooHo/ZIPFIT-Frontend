@@ -69,3 +69,5 @@ router.beforeEach((to) => {
         return { path: '/admin' }
     }
 })
+
+export default router
