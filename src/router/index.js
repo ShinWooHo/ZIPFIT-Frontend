@@ -18,7 +18,7 @@ const routes = [
     { path: '/signup', component: SignupView },                              // 회원가입
     { path: '/my', component: MyView, meta: { requiresAuth: true } },        // my (계정·추가 정보·알림·탈퇴)
     { path: '/notifications', redirect: '/my?go=me-alarm' },                 // 예전 알림 설정 주소 → my의 알림 구역
-    { path: '/notices', component: NoticesView },                            // 공고 찾기 (목록)
+    { path: '/notices', component: NoticesView, meta: { requiresAuth: true } },                            // 공고 찾기 (목록)
     { path: '/notices/:id', component: NoticeDetailView, meta: { requiresAuth: true } }, // 공고 상세 (로그인)
     { path: '/admin/sh-notices', component: ShNoticeUploadView },            // 관리자 SH PDF 등록
     { path: '/chatbot', component: ChatbotView, meta: { requiresAuth: true } }, // 챗봇 (로그인, ?notice=번호면 그 공고 질문으로)
@@ -48,4 +48,3 @@ router.beforeEach((to) => {
 })
 
 export default router
-

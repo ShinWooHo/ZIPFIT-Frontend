@@ -2,33 +2,27 @@
   <RouterLink class="ncard" :to="`/notices/${notice.noticeId}`">
     <div class="ncard__top">
       <div class="ncard__tags"><NoticeTags :notice="notice" /></div>
-      <DdayBadge :end="notice.applyEndDate" />
+      <DdayBadge v-if="notice.applyEndDate" :end="notice.applyEndDate" />
     </div>
     <h3 class="ncard__title">{{ notice.title }}</h3>
-      <p class="ncard__org">{{ notice.source }} · {{ place }}</p>
+    <p class="ncard__org">{{ notice.region }}</p>
     <div class="ncard__bot">
-      <span class="ncard__period"><AppIcon name="calendar" />{{ period(notice.applyStartDate, notice.applyEndDate) }}</span>
-      <!-- 판정 API가 생기면 여기에 내 판정 배지(충족·확인 필요·불충족)를 보여 줘요. 지금은 공급 호수 -->
-      <span class="num">{{ notice.supplyCount.toLocaleString('ko-KR') }}호</span>
+      <span class="ncard__period"><AppIcon name="calendar" />{{ notice.applyStartDate && notice.applyEndDate ? period(notice.applyStartDate, notice.applyEndDate) : '일정 미정' }}</span>
+      <span>{{ notice.status }}</span>
     </div>
   </RouterLink>
 </template>
 
 <script setup>
-import { computed } from 'vue'
 import AppIcon from '../common/AppIcon.vue'
 import NoticeTags from './NoticeTags.vue'
 import DdayBadge from './DdayBadge.vue'
 import { period } from '../../utils/format'
 
-const props = defineProps({
+defineProps({
   notice: { type: Object, required: true },
 })
 
-// '화성시'처럼 시·도가 빠진 지역은 앞에 시·도를 붙여요 ('경기 화성시')
-const place = computed(() =>
-  props.notice.area.startsWith(props.notice.region) ? props.notice.area : `${props.notice.region} ${props.notice.area}`
-)
 </script>
 
 <style scoped>

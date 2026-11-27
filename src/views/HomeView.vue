@@ -38,13 +38,11 @@
     </div>
   </section>
 
-  <!-- 2. 지금 모집 중인 공고 (지금은 예시 데이터) -->
-  <section class="sec sec--first">
+  <section v-if="notices.length" class="sec sec--first">
     <div class="container">
       <div class="sec__head" v-reveal>
         <div>
-          <h2 class="sec__title">지금 모집 중인 공고</h2>
-          <p class="sec__desc">마감이 가까운 순서로 보여 드려요.</p>
+          <h2 class="sec__title">최근 공고</h2>
         </div>
         <RouterLink class="more" to="/notices">전체 보기<AppIcon name="arrow-right" /></RouterLink>
       </div>
@@ -78,7 +76,6 @@ import { computed, onMounted, ref } from 'vue'
 import { useAuthStore } from '../stores/auth'
 import { getNotices } from '../api/notice'
 import { getProfile } from '../api/profile'
-import { daysLeft } from '../utils/format'
 import AppIcon from '../components/common/AppIcon.vue'
 import NoticeCard from '../components/notice/NoticeCard.vue'
 
@@ -111,15 +108,13 @@ const cta = computed(() => {
 const showBrowse = computed(() => !(auth.isLoggedIn && hasProfile.value))
 
 onMounted(async () => {
-  // 공고: 지금은 예시 데이터 (공고 API가 생기면 api/notice.js만 바꿔요)
-  const res = await getNotices()
-  notices.value = res.data
-    .filter((n) => daysLeft(n.applyEndDate) >= 0) // 마감 안 된 것만
-    .sort((a, b) => a.applyEndDate.localeCompare(b.applyEndDate)) // 마감 가까운 순
-    .slice(0, 6)
-
-  // 로그인했으면 추가 정보를 저장했는지 실제 API로 확인해요
   if (auth.isLoggedIn) {
+    const result = await getNotices({ size: 6 }).catch(() => null)
+    notices.value = (result?.data.notices ?? []).map((notice) => ({
+      ...notice,
+      applyStartDate: notice.applyStartDate?.slice(0, 10),
+      applyEndDate: notice.applyEndDate?.slice(0, 10),
+    }))
     try {
       const p = await getProfile()
       hasProfile.value = !!p.data // 저장 전이면 data가 없어요
