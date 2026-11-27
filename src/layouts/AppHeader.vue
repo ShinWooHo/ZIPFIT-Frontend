@@ -73,8 +73,8 @@ const NAV = [
   { to: '/notices', label: '공고 찾기' },
   { to: '/chatbot', label: '챗봇' },
 ]
-// 관리자만 보는 메뉴
-const ADMIN_NAV = { to: '/admin/sh-notices', label: 'SH 공고 등록' }
+// 관리자만 보는 메뉴 (안에서 대시보드 · 공고 검수 · SH 등록 · 수정 이력으로 가요)
+const ADMIN_NAV = { to: '/admin', label: '관리자' }
 
 const auth = useAuthStore()
 const ui = useUiStore()       // 알림창(토스트)
