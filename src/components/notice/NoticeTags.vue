@@ -1,6 +1,6 @@
 <template>
   <span class="tag tag--type">{{ notice.supplyType }}</span>
-  <span class="tag tag--line">{{ notice.target }}</span>
+  <span v-if="notice.target" class="tag tag--line">{{ notice.target }}</span>
   <span v-if="notice.isCorrection" class="tag tag--brand">정정공고</span>
 </template>
 

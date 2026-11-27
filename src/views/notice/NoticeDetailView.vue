@@ -19,22 +19,21 @@
             <div>
               <div class="dh__tags">
                 <NoticeTags :notice="n" />
-                <span class="tag tag--line">{{ started ? '접수 중' : '접수 예정' }}</span>
-                <DdayBadge :end="n.applyEndDate" />
+                <span class="tag tag--line">{{ n.status || '접수 상태 미정' }}</span>
+                <DdayBadge v-if="n.applyEndDate" :end="n.applyEndDate" />
               </div>
               <h1 class="dh__title">{{ n.title }}</h1>
               <!-- 공고번호는 있을 때만 (SH 공고는 API가 없어서 공고번호가 없어요) -->
-              <p class="dh__org">{{ n.source }}<template v-if="n.noticeNo"> · 공고번호 <span class="num">{{ n.noticeNo }}</span></template></p>
             </div>
             <div class="dh__act">
               <!-- 원본 공고문 파일(PDF)은 관리자 검수용이라 주지 않아요. 기관의 공고 페이지 링크만 줘요 (기획안 7장 '공고문 출처 링크') -->
-              <a class="btn btn--secondary btn--sm" :href="n.detailUrl" target="_blank" rel="noopener noreferrer"><AppIcon name="external" />{{ site }}에서 공고 보기</a>
+              <a v-if="n.detailUrl" class="btn btn--secondary btn--sm" :href="n.detailUrl" target="_blank" rel="noopener noreferrer"><AppIcon name="external" />공고 원문 보기</a>
             </div>
           </div>
           <dl class="dh__meta">
-            <div><AppIcon name="calendar" /><div><dt>신청 기간</dt><dd class="num">{{ period(n.applyStartDate, n.applyEndDate) }}</dd></div></div>
-            <div><AppIcon name="building" /><div><dt>공급 호수</dt><dd class="num">{{ n.supplyCount.toLocaleString('ko-KR') }}호</dd></div></div>
-            <div><AppIcon name="send" /><div><dt>신청 방법</dt><dd>{{ n.applyChannels.join(' · ') }}</dd></div></div>
+            <div><AppIcon name="calendar" /><div><dt>신청 기간</dt><dd class="num">{{ n.applyStartDate && n.applyEndDate ? period(n.applyStartDate, n.applyEndDate) : '미정' }}</dd></div></div>
+            <div><AppIcon name="building" /><div><dt>공급 호수</dt><dd class="num">{{ n.supplyCount == null ? '공고 원문 참고' : n.supplyCount.toLocaleString('ko-KR') + '호' }}</dd></div></div>
+            <div><AppIcon name="send" /><div><dt>신청 방법</dt><dd>{{ n.applyMethod || '공고 원문 참고' }}</dd></div></div>
             <div><AppIcon name="pin" /><div><dt>공급 위치</dt><dd>{{ placeText }}</dd></div></div>
           </dl>
         </section>
@@ -46,24 +45,11 @@
               <div class="card__head">
                 <div>
                   <h2 class="card__title">신청 조건</h2>
-                  <p class="card__desc">{{ rules.length ? `공고문에서 찾은 조건 ${rules.length}개예요. 따옴표 안은 공고문 원문이에요.` : '공고문에서 조건을 뽑는 중이에요.' }}</p>
                 </div>
               </div>
-              <ol v-if="rules.length" class="conds">
-                <li v-for="(r, i) in rules" :key="r.ruleId">
-                  <div class="cond__top">
-                    <span class="cond__label"><span class="cond__n">{{ i + 1 }}</span>{{ r.label }}</span>
-                    <span class="cond__val">{{ r.criterion }}</span>
-                  </div>
-                  <blockquote class="quote">
-                    <p>“{{ r.quote }}”</p>
-                    <cite><AppIcon name="file" />공고문 {{ r.quotePage }}쪽</cite>
-                  </blockquote>
-                </li>
-              </ol>
-              <div v-else class="empty">
+              <div class="empty">
                 <AppIcon name="clock" />
-                <b>아직 조건을 정리하고 있어요</b>정리가 끝나면 조건과 원문 문장을 보여 드려요.<br>그동안은 공고 원문을 확인해 주세요.
+                <b>신청 조건은 공고 원문을 확인해 주세요.</b>
               </div>
             </section>
 
@@ -72,8 +58,7 @@
               <div class="card__head"><h2 class="card__title">일정</h2></div>
               <dl class="sched">
                 <div><dt>모집공고일</dt><dd class="num">{{ fullDate(n.noticeDate) }}</dd></div>
-                <div><dt>신청 기간</dt><dd class="num">{{ fullDate(n.applyStartDate) }} – {{ monthDay(n.applyEndDate) }}</dd></div>
-                <div><dt>당첨자 발표</dt><dd class="num">{{ fullDate(n.winnerDate) }}</dd></div>
+                <div><dt>신청 기간</dt><dd class="num">{{ n.applyStartDate && n.applyEndDate ? period(n.applyStartDate, n.applyEndDate) : '미정' }}</dd></div>
               </dl>
             </section>
 
@@ -90,7 +75,7 @@
                 <tbody>
                   <tr v-for="(u, i) in n.supplyUnits" :key="i">
                     <td>{{ u.houseType }}</td>
-                    <td class="num">{{ u.count.toLocaleString('ko-KR') }}호</td>
+                    <td class="num">{{ u.count == null ? '—' : u.count.toLocaleString('ko-KR') + '호' }}</td>
                     <td>{{ u.place }}</td>
                   </tr>
                 </tbody>
@@ -116,8 +101,8 @@
                 </template>
               </div>
               <div class="vc__foot">
-                <a class="btn btn--primary btn--block" :href="n.detailUrl" target="_blank" rel="noopener noreferrer">{{ site }}에서 신청하기<AppIcon name="external" /></a>
-                <p class="vc__note">{{ started ? '' : `${monthDay(n.applyStartDate)}부터 신청할 수 있어요. ` }}판정 결과는 참고용이에요. 최종 자격은 공고문과 기관 심사로 정해져요.</p>
+                <a v-if="n.detailUrl" class="btn btn--primary btn--block" :href="n.detailUrl" target="_blank" rel="noopener noreferrer">신청 사이트 열기<AppIcon name="external" /></a>
+                <p class="vc__note">{{ n.applyStartDate && !started ? `${monthDay(n.applyStartDate)}부터 신청할 수 있어요. ` : '' }}판정 결과는 참고용이에요. 최종 자격은 공고문과 기관 심사로 정해져요.</p>
               </div>
             </section>
 
@@ -138,58 +123,63 @@
 </template>
 
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import AppIcon from '../../components/common/AppIcon.vue'
 import DdayBadge from '../../components/notice/DdayBadge.vue'
 import NoticeTags from '../../components/notice/NoticeTags.vue'
-import { getNotice, getNoticeRules } from '../../api/notice'
+import { getNotice } from '../../api/notice'
 import { getProfile } from '../../api/profile'
 import { daysLeft, monthDay, period } from '../../utils/format'
 
 const route = useRoute()
 
-const n = ref(null)           // 공고 (목록 칸 + 상세 칸, 지금은 예시 데이터)
-const rules = ref([])         // 신청 조건 (지금은 예시 데이터)
+const n = ref(null)
 const loaded = ref(false)     // 공고와 추가 정보를 다 확인했는지
 const loadError = ref('')
 const hasProfile = ref(false) // 추가 정보를 저장했는지 (실제 API로 확인)
 
 // 접수가 시작됐는지 (시작일이 오늘이거나 지났으면)
-const started = computed(() => daysLeft(n.value.applyStartDate) <= 0)
+const started = computed(() => n.value.applyStartDate && daysLeft(n.value.applyStartDate) <= 0)
 
-// 신청 사이트 이름: SH 공고는 SH 인터넷청약, 나머지는 LH청약플러스
-const site = computed(() => (n.value.source === 'SH' ? 'SH 인터넷청약' : 'LH청약플러스'))
 
 // 공급 위치: 첫 위치 + '외 N곳' (같은 위치는 한 번만 세요)
 const placeText = computed(() => {
-  const places = [...new Set((n.value.supplyUnits ?? []).map((u) => u.place))]
-  if (!places.length) return n.value.area
+  const places = [...new Set((n.value.supplyUnits ?? []).map((u) => u.place).filter(Boolean))]
+  if (!places.length) return n.value.region || '공고 원문 참고'
   return places.length > 1 ? `${places[0]} 외 ${places.length - 1}곳` : places[0]
 })
 
 // 'YYYY-MM-DD' → 'YYYY.MM.DD'
-const fullDate = (s) => s.replaceAll('-', '.')
+const fullDate = (s) => s?.replaceAll('-', '.') || '미정'
 
-onMounted(async () => {
-  const id = route.params.id
+watch(() => route.params.id, async (id, _, onCleanup) => {
+  let current = true
+  onCleanup(() => { current = false })
+  loaded.value = false
+  loadError.value = ''
   try {
-    // 공고와 조건을 한꺼번에 받아요 (지금은 예시 데이터, 공고 API 9·10번이 생기면 api/notice.js만 바꿔요)
-    const [res, ruleRes] = await Promise.all([getNotice(id), getNoticeRules(id)])
-    n.value = res.data
-    rules.value = ruleRes.data
-  } catch (err) {
-    loadError.value = err.code === 'NOTICE_NOT_FOUND' ? '공고를 찾을 수 없어요' : (err.message || '공고를 불러오지 못했어요.')
+    const [{ data }, profile] = await Promise.all([getNotice(id), getProfile().catch(() => null)])
+    if (!current) return
+    const supplyUnits = (data.supplies ?? []).map((unit) => ({
+      houseType: unit.houseType,
+      count: unit.supplyCount,
+      place: unit.location,
+    }))
+    n.value = {
+      ...data,
+      noticeDate: data.postDate?.slice(0, 10),
+      applyStartDate: data.applyStartDate?.slice(0, 10),
+      applyEndDate: data.applyEndDate?.slice(0, 10),
+      supplyUnits,
+      supplyCount: supplyUnits.length && supplyUnits.every((unit) => unit.count != null)
+        ? supplyUnits.reduce((total, unit) => total + unit.count, 0) : null,
+    }
+    hasProfile.value = !!profile?.data
+  } catch (error) {
+    if (current) loadError.value = error.message || '공고를 불러오지 못했어요.'
+  } finally {
+    if (current) loaded.value = true
   }
-
-  // 추가 정보를 저장했는지 실제 API로 확인해요 (판정 칸 안내를 고르려고). 이 화면은 로그인해야 들어와요
-  try {
-    const p = await getProfile()
-    hasProfile.value = !!p.data // 저장 전이면 data가 없어요
-  } catch {
-    hasProfile.value = false
-  }
-
-  loaded.value = true // 다 확인한 뒤에 화면을 그려요
-})
+}, { immediate: true })
 </script>

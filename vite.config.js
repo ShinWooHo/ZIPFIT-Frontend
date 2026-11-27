@@ -12,6 +12,14 @@ export default defineConfig({
       '/users' : 'http://localhost:8080',
       '/input-fields' : 'http://localhost:8080',
       '/common' : 'http://localhost:8080',
+      '^/chatbot/messages$': 'http://localhost:8080',
+      '^/notices/[0-9]+/extra-questions$': 'http://localhost:8080',
+      '^/notices(?:/[0-9]+)?(?:\\?|$)': {
+        target: 'http://localhost:8080',
+        bypass(req) {
+          if (req.headers.accept?.includes('text/html')) return '/index.html'
+        },
+      },
       '^/admin/notices/upload$': 'http://localhost:8080', // 등록 API만 전달하고 관리자 화면 주소는 Vue에서 처리
       '^/admin/notices/sh(?:\\?|$)': 'http://localhost:8080', // 페이지 번호가 붙은 관리자 등록 내역 요청도 백엔드에 전달
     },
