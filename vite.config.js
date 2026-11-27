@@ -13,6 +13,7 @@ export default defineConfig({
       '/input-fields' : 'http://localhost:8080',
       '/common' : 'http://localhost:8080',
       '^/chatbot/messages$': 'http://localhost:8080',
+      '^/chatbot/sessions(?:/.*)?$': 'http://localhost:8080', // 대화 목록 · 내역 · 삭제 (19~21). 화면 주소 /chatbot과는 겹치지 않아요
       '^/notices/[0-9]+/extra-questions$': 'http://localhost:8080',
       '^/notices(?:/[0-9]+)?(?:\\?|$)': {
         target: 'http://localhost:8080',
