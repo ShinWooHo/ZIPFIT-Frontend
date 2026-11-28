@@ -19,33 +19,8 @@
         </nav>
 
         <div class="stack">
-          <!-- 계정: 조회·수정 API가 아직 없어서 화면만 (정적) -->
-          <MySection id="me-account" title="계정" desc="로그인 정보와 혼인 여부예요.">
-            <div class="callout callout--plain" style="margin-bottom:18px">
-              <AppIcon name="info" />
-              <div>계정 정보 보기·수정은 준비 중이에요.</div>
-            </div>
-            <div class="fgrid">
-              <div class="field">
-                <label class="field__label" for="me-name">이름</label>
-                <input id="me-name" class="input" placeholder="준비 중" disabled>
-              </div>
-              <div class="field">
-                <label class="field__label" for="me-email">이메일</label>
-                <input id="me-email" class="input" placeholder="준비 중" disabled>
-              </div>
-              <div class="field">
-                <label class="field__label" for="me-marital">혼인 여부</label>
-                <select id="me-marital" class="select" disabled>
-                  <option v-for="m in MARITAL" :key="m.value" :value="m.value">{{ m.label }}</option>
-                </select>
-              </div>
-              <div class="field">
-                <span class="field__label">비밀번호</span>
-                <button type="button" class="btn btn--secondary" disabled>비밀번호 바꾸기</button>
-              </div>
-            </div>
-          </MySection>
+          <!-- 계정: 보기는 실제 API(GET /users/me), 수정·비밀번호는 아직 (AccountSection.vue) -->
+          <AccountSection @loaded="onSectionLoaded" />
 
           <!-- 내 추가 정보: 항목·저장은 실제 API, 안내 문구·확인 사이트는 정적 (ProfileSection.vue) -->
           <ProfileSection @loaded="onSectionLoaded" />
@@ -75,6 +50,7 @@ import { useRoute, useRouter } from 'vue-router'
 import AppIcon from '../../components/common/AppIcon.vue'
 import MySection from '../../components/my/MySection.vue'
 import { useAuthStore } from '../../stores/auth'
+import AccountSection from '../../components/my/AccountSection.vue'
 import AlarmSection from '../../components/my/AlarmSection.vue'
 import ProfileSection from '../../components/my/ProfileSection.vue'
 import { useUiStore } from '../../stores/ui'
@@ -93,13 +69,6 @@ const MENU = [
   { id: 'me-leave', icon: 'logout', label: '회원 탈퇴' },
 ]
 
-// 혼인 여부 이름 (계정 구역은 정적이라 화면에만 써요)
-const MARITAL = [
-  { value: 'SINGLE', label: '미혼' },
-  { value: 'ENGAGED', label: '예비 신혼부부' },
-  { value: 'MARRIED', label: '기혼' },
-]
-
 const active = ref('me-account')
 
 // 메뉴를 누르면 그 구역으로 부드럽게 이동
@@ -110,7 +79,7 @@ function go(id) {
 
 // /my?go=me-alarm 처럼 구역을 정해서 오면, 서버 값을 불러오는 구역(추가 정보·알림)이 다 그려진 뒤에 이동해요
 // (먼저 이동하면, 위 구역이 불러온 내용만큼 길어지면서 목표 구역이 아래로 밀려나요)
-const LOADING_SECTIONS = 2 // ProfileSection, AlarmSection
+const LOADING_SECTIONS = 3 // AccountSection, ProfileSection, AlarmSection
 let loadedCount = 0
 let pendingGo = null
 
