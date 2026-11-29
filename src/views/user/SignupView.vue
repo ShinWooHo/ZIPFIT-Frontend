@@ -5,6 +5,9 @@
       <section v-if="done" class="card done">
         <span class="done__mark"><AppIcon name="check" /></span>
         <h1>가입이 끝났어요</h1>
+
+        <!-- 관심 지역·유형을 골랐는데 저장하지 못했을 때 (자동 로그인 실패 등) -->
+        <p v-if="interestNotSaved" class="field__hint">관심 지역·유형은 저장하지 못했어요. 로그인한 뒤 my → 새 공고 알림에서 다시 골라 주세요.</p>
         <template v-if="loggedIn">
           <p>{{ displayName }} 님, 반가워요.<br />이제 추가 정보를 넣으면 공고마다 판정 결과를 볼 수 있어요.</p>
           <div class="done__act">
@@ -85,8 +88,8 @@
                   </label>
                 </div>
               </div>
-              <!-- 관심 조건 API(명세서 37~39번)가 생기면 여기서 고른 값을 보내면 돼요 -->
-              <p class="field__hint">관심 지역·유형 저장은 아직 준비 중이에요. 지금은 고르기만 할 수 있어요.</p>
+              <!-- 고른 값은 가입 → 자동 로그인 뒤에 관심 조건 API(39번)로 저장해요 -->
+              <p class="field__hint">하나도 안 고르면 모든 새 공고를 알려 드려요. 나중에 my에서 바꿀 수 있어요.</p>
             </div>
           </section>
 
@@ -136,6 +139,7 @@ import MaritalStatusField from '../../components/user/MaritalStatusField.vue'
 import RegionPicker from '../../components/user/RegionPicker.vue'
 import { SUPPLY_TYPES } from '../../constants/regions'
 import { signup, checkEmail } from '../../api/user'
+import { syncInterests } from '../../utils/interest'
 import { useAuthStore } from '../../stores/auth'
 import { useUiStore } from '../../stores/ui'
 
@@ -151,8 +155,8 @@ const form = reactive({
   maritalStatus: '',    // 혼인 여부 (처음엔 안 고른 상태)
   marriageDate: '',     // 혼인일 (기혼일 때만)
   alarmOn: true,        // 새 공고 알림 받기 스위치
-  regions: [],          // 관심 지역 (정적, 아직 서버로 안 보냄)
-  types: [],            // 관심 공급 유형 (정적, 아직 서버로 안 보냄)
+  regions: [],          // 관심 지역 (가입 → 자동 로그인 뒤에 저장)
+  types: [],            // 관심 공급 유형 (가입 → 자동 로그인 뒤에 저장)
   privacyAgreed: false, // [필수] 서비스 이용약관 및 개인정보 수집·이용
   mailAgreed: false,    // [선택] 알림 수신 동의
 })
@@ -162,6 +166,7 @@ const serverMessage = ref('')     // 칸에 속하지 않는 오류
 const loading = ref(false)        // 요청 중이면 버튼 막기
 const done = ref(false)           // 가입 완료
 const loggedIn = ref(false)       // 가입 뒤 자동 로그인 성공
+const interestNotSaved = ref(false) // 관심 지역·유형을 골랐는데 저장하지 못함
 
 // 이메일 중복 확인
 const checkingEmail = ref(false)
@@ -236,6 +241,19 @@ async function submit() {
     } catch {
       loggedIn.value = false
     }
+
+    // 알림을 켜고 관심 지역·유형을 골랐으면 저장해요 (로그인해야 저장할 수 있어요)
+    const picked = form.alarmOn && (form.regions.length > 0 || form.types.length > 0)
+    if (picked && loggedIn.value) {
+      try {
+        await syncInterests({ regions: form.regions, types: form.types })
+      } catch {
+        interestNotSaved.value = true // 가입은 됐으니 완료 화면에서 my에서 다시 고르라고 안내
+      }
+    } else if (picked) {
+      interestNotSaved.value = true
+    }
+
     form.password = ''
     form.passwordConfirm = ''
     done.value = true
