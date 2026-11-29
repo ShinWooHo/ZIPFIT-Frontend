@@ -15,6 +15,8 @@ export default defineConfig({
       '^/chatbot/messages$': 'http://localhost:8080',
       '^/chatbot/sessions(?:/.*)?$': 'http://localhost:8080', // 대화 목록 · 내역 · 삭제 (19~21). 화면 주소 /chatbot과는 겹치지 않아요
       '^/notices/[0-9]+/extra-questions$': 'http://localhost:8080',
+      '^/judgments$': 'http://localhost:8080', // 전체 공고 판정 (15). 화면 주소에는 /judgments가 없어요
+      '^/notices/[0-9]+/judgment(?:/explanation)?$': 'http://localhost:8080', // 공고별 최종 판정 (16) · 판정 근거 설명 (17)
       '^/notices(?:/[0-9]+)?(?:\\?|$)': {
         target: 'http://localhost:8080',
         bypass(req) {

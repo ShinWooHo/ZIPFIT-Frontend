@@ -54,10 +54,13 @@
             <div class="nrow__org">{{ n.region }}</div>
           </div>
           <div class="nrow__ch">{{ n.status || '미정' }}</div>
-          <!-- 내 판정: 판정 API(14번)가 아직 없어서 2단계에서 예시로 채워요 -->
+          <!-- 내 판정 (API 15 전체 공고 판정): 신청 가능 / 확인 필요 / 신청 불가 배지 -->
           <div class="nrow__v">
             <span v-if="hasProfile === false" class="lock"><AppIcon name="list-check" />추가 정보 필요</span>
-            <span v-else class="lock"><AppIcon name="clock" />판정 준비 중</span>
+            <span v-else-if="verdictOf(n)" class="badge" :class="verdictOf(n).badge">{{ verdictOf(n).label }}</span>
+            <span v-else-if="judgmentState === 'error'" class="lock"><AppIcon name="alert" />판정을 못 불러왔어요</span>
+            <span v-else-if="judgmentState === 'loading'" class="lock"><AppIcon name="clock" />판정 중...</span>
+            <span v-else class="lock">-</span>
           </div>
           <AppIcon name="chevron-right" />
         </RouterLink>
@@ -78,7 +81,9 @@ import DdayBadge from '../../components/notice/DdayBadge.vue'
 import NoticeTags from '../../components/notice/NoticeTags.vue'
 import { getNotices } from '../../api/notice'
 import { getProfile } from '../../api/profile'
+import { getJudgments } from '../../api/judgment'
 import { METROS, PROVINCES, SUPPLY_TYPES } from '../../constants/regions'
+import { JUDGMENT_STATUS } from '../../constants/judgment'
 import { period } from '../../utils/format'
 
 const notices = ref([])
@@ -92,6 +97,14 @@ const type = ref('')
 const region = ref('')
 const REGIONS = [...METROS, ...Object.keys(PROVINCES)]
 const typeOptions = SUPPLY_TYPES
+
+// 내 판정 (API 15): 공고 번호 → 판정 상태 (예: { 6: 'ELIGIBLE', 5: 'NEEDS_REVIEW' })
+// 전체 공고 판정은 페이지 나눔 없이 한 번에 오니까, 화면을 열 때 한 번만 불러서 공고 번호로 찾아 써요
+const judgments = ref({})
+const judgmentState = ref('loading') // 'loading' 불러오는 중 / 'done' 다 불러옴 / 'error' 실패
+
+// 공고 하나의 판정 배지 { label, badge } (판정이 아직 없으면 undefined)
+const verdictOf = (notice) => JUDGMENT_STATUS[judgments.value[notice.noticeId]]
 
 const list = computed(() => {
   const word = q.value.toLowerCase()
@@ -129,5 +142,17 @@ watch([type, region, page], async ([supplyType, selectedRegion, currentPage], _,
 onMounted(async () => {
   const profile = await getProfile().catch(() => null)
   hasProfile.value = !!profile?.data
+  if (!hasProfile.value) return // 추가 정보가 없으면 판정해도 전부 '확인 필요'라서 부르지 않아요
+
+  // 전체 공고 판정을 불러와서 공고 번호로 찾기 쉽게 바꿔 둬요
+  try {
+    const { data } = await getJudgments()
+    // 배열이 아니면 백엔드가 아닌 곳의 응답(예: 프록시 설정이 빠져 화면 HTML이 옴)이라 실패로 봐요
+    if (!Array.isArray(data)) throw new Error('판정 응답이 목록이 아니에요')
+    judgments.value = Object.fromEntries(data.map((j) => [j.noticeId, j.status]))
+    judgmentState.value = 'done'
+  } catch {
+    judgmentState.value = 'error'
+  }
 })
 </script>
