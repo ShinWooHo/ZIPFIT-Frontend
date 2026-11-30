@@ -17,6 +17,7 @@ export default defineConfig({
       '^/notices/[0-9]+/extra-questions$': 'http://localhost:8080',
       '^/judgments$': 'http://localhost:8080', // 전체 공고 판정 (15). 화면 주소에는 /judgments가 없어요
       '^/notices/[0-9]+/judgment(?:/explanation)?$': 'http://localhost:8080', // 공고별 최종 판정 (16) · 판정 근거 설명 (17)
+      '^/notices/region-counts(?:\\?|$)': 'http://localhost:8080', // 지역별 공고 수 (10). 화면 주소에는 없어요
       '^/notices(?:/[0-9]+)?(?:\\?|$)': {
         target: 'http://localhost:8080',
         bypass(req) {
