@@ -27,7 +27,7 @@
         </select>
         <select v-model="region" class="select" aria-label="지역">
           <option value="">지역 전체</option>
-          <option v-for="r in REGIONS" :key="r" :value="r">{{ r }}</option>
+                    <option v-for="r in regionOptions" :key="r.region" :value="r.region">{{ r.region }} ({{ r.totalCount }})</option>
         </select>
       </div>
 
@@ -79,10 +79,10 @@ import { computed, onMounted, ref, watch } from 'vue'
 import AppIcon from '../../components/common/AppIcon.vue'
 import DdayBadge from '../../components/notice/DdayBadge.vue'
 import NoticeTags from '../../components/notice/NoticeTags.vue'
-import { getNotices } from '../../api/notice'
+import { getNotices, getRegionCounts } from '../../api/notice'
 import { getProfile } from '../../api/profile'
 import { getJudgments } from '../../api/judgment'
-import { METROS, PROVINCES, SUPPLY_TYPES } from '../../constants/regions'
+import { SUPPLY_TYPES } from '../../constants/regions'
 import { JUDGMENT_STATUS } from '../../constants/judgment'
 import { period } from '../../utils/format'
 
@@ -95,7 +95,7 @@ const totalPages = ref(0)
 const q = ref('')
 const type = ref('')
 const region = ref('')
-const REGIONS = [...METROS, ...Object.keys(PROVINCES)]
+const regionOptions = ref([]) // 지역 목록 (API 10): [{ region, openCount, totalCount }]
 const typeOptions = SUPPLY_TYPES
 
 // 내 판정 (API 15): 공고 번호 → 판정 상태 (예: { 6: 'ELIGIBLE', 5: 'NEEDS_REVIEW' })
@@ -116,6 +116,22 @@ function resetFilters() {
   type.value = ''
   region.value = ''
 }
+
+// 지역 목록 (API 10): 공급 유형을 바꾸면 그 유형에 있는 지역과 공고 수로 다시 받아요
+// 예전에는 '서울'처럼 짧은 이름을 보냈는데, DB에는 '서울특별시'로 저장돼 있어서 하나도 안 찾아졌어요
+watch(type, async (supplyType, _, onCleanup) => {
+  let current = true
+  onCleanup(() => { current = false })
+  try {
+    const { data } = await getRegionCounts(supplyType)
+    if (!current) return
+    regionOptions.value = Array.isArray(data) ? data : [] // 배열이 아니면 프록시가 빠져 화면 HTML이 온 것
+    // 고른 지역이 이 유형에는 없으면 '지역 전체'로 되돌려요
+    if (region.value && !regionOptions.value.some((r) => r.region === region.value)) region.value = ''
+  } catch {
+    if (current) regionOptions.value = []
+  }
+}, { immediate: true })
 
 watch([type, region], () => { page.value = 1 })
 watch([type, region, page], async ([supplyType, selectedRegion, currentPage], _, onCleanup) => {
