@@ -84,19 +84,53 @@
                   <p class="card__desc">공고문에서 뽑은 조건과 내 정보를 비교한 결과예요. 근거가 된 원문 문장과 쪽수를 같이 보여 드려요.</p>
                 </div>
               </div>
-              <ul v-if="result?.conditions?.length" class="conds">
-                <li v-for="(c, i) in result.conditions" :key="i" class="cond">
-                  <div class="cond__top">
-                    <b class="cond__label">{{ c.label }}</b>
-                    <span class="badge" :class="CONDITION_STATUS[c.status]?.badge">{{ CONDITION_STATUS[c.status]?.label ?? c.status }}</span>
+              <div v-if="result?.conditions?.length" class="cgroups">
+                <!-- 공통 조건 + 대상 계층별 조건 (계층은 하나만 충족하면 돼요) -->
+                <section v-for="g in conditionView.groups" :key="g.key" class="cgroup">
+                  <p v-if="g.intro" class="cgroup__intro">대상 계층 — 아래 계층 중 <b>하나만</b> 충족하면 돼요.</p>
+                  <div class="cgroup__head">
+                    <h3 class="cgroup__title">{{ g.title }}</h3>
+                    <span class="cgroup__count">{{ countText(g.items) }}</span>
                   </div>
-                  <p v-if="c.criterion" class="cond__crit">기준: {{ c.criterion }}</p>
-                  <blockquote v-if="c.quote" class="cond__quote">
-                    “{{ c.quote }}”
-                    <span v-if="c.quotePage" class="cond__page">공고문 {{ c.quotePage }}쪽</span>
-                  </blockquote>
-                </li>
-              </ul>
+                  <ul class="conds">
+                    <li v-for="(c, i) in g.items" :key="i" class="cond">
+                      <div class="cond__top">
+                        <b class="cond__label">{{ c.label }}</b>
+                        <span class="badge" :class="CONDITION_STATUS[c.status]?.badge">{{ CONDITION_STATUS[c.status]?.label ?? c.status }}</span>
+                      </div>
+                      <p v-if="c.criterion" class="cond__crit">기준: {{ criterionText(c.criterion) }}</p>
+                      <blockquote v-if="c.quote" class="cond__quote">
+                        “{{ c.quote }}”
+                        <span v-if="c.quotePage" class="cond__page">공고문 {{ c.quotePage }}쪽</span>
+                      </blockquote>
+                    </li>
+                  </ul>
+                </section>
+
+                <!-- 신청 제한 사유 · 참고 사항: 입력 없이 통과로 보고, 목록에는 그대로 보여 줘요 (기획안 261130 ②) -->
+                <section v-if="conditionView.notes.length" class="cgroup">
+                  <div class="cgroup__head"><h3 class="cgroup__title">신청 제한 사유 · 참고 사항</h3></div>
+                  <p class="cgroup__desc">해당하는 사람만 신청이 막히는 사유와 안내예요. 판정에서는 통과로 보고 그대로 보여 드려요.</p>
+                  <ul class="notes">
+                    <li v-for="(c, i) in conditionView.notes" :key="i">
+                      <b>{{ c.label }}</b> “{{ c.quote || c.criterion }}”
+                      <span v-if="c.quotePage" class="cond__page">공고문 {{ c.quotePage }}쪽</span>
+                    </li>
+                  </ul>
+                </section>
+
+                <!-- 기타 조건: 비교할 입력이 없어서 자동으로 판단할 수 없어요 -->
+                <section v-if="conditionView.toCheck.length" class="cgroup cgroup--check">
+                  <div class="cgroup__head"><h3 class="cgroup__title">공고문에서 직접 확인해 주세요</h3></div>
+                  <p class="cgroup__desc">자동으로 비교할 수 없는 조건이에요. 이 조건 때문에 결과가 '확인 필요'일 수 있어요.</p>
+                  <ul class="notes">
+                    <li v-for="(c, i) in conditionView.toCheck" :key="i">
+                      “{{ c.quote || c.criterion }}”
+                      <span v-if="c.quotePage" class="cond__page">공고문 {{ c.quotePage }}쪽</span>
+                    </li>
+                  </ul>
+                </section>
+              </div>
               <div v-else class="empty">
                 <AppIcon name="clock" />
                 <b>{{ conditionsEmptyText }}</b>
@@ -106,9 +140,11 @@
             <!-- 일정 -->
             <section class="card">
               <div class="card__head"><h2 class="card__title">일정</h2></div>
-              <dl class="sched">
+                <dl class="sched">
                 <div><dt>모집공고일</dt><dd class="num">{{ fullDate(n.noticeDate) }}</dd></div>
                 <div><dt>신청 기간</dt><dd class="num">{{ n.applyStartDate && n.applyEndDate ? period(n.applyStartDate, n.applyEndDate) : '미정' }}</dd></div>
+                <!-- 공고 마감일 (LH 목록 API CLSG_DT): 신청 기간이 없는 상시모집 공고도 이 날짜는 있어요 -->
+                <div><dt>공고 마감일</dt><dd class="num">{{ fullDate(n.closeDate) }}</dd></div>
               </dl>
             </section>
 
@@ -117,16 +153,17 @@
               <div class="card__head">
                 <div>
                   <h2 class="card__title">공급 정보</h2>
-                  <p class="card__desc">주택형별 공급 호수와 위치예요. 임대료는 공고 원문에서 확인해 주세요.</p>
+                  <p class="card__desc">주택형별 공급 호수와 단지예요. 임대료는 공고 원문에서 확인해 주세요.</p>
                 </div>
               </div>
               <table class="utable">
-                <thead><tr><th>주택형</th><th>공급 호수</th><th>위치</th></tr></thead>
+                <thead><tr><th>주택형</th><th>공급 호수</th><th>단지 · 위치</th></tr></thead>
                 <tbody>
-                  <tr v-for="(u, i) in n.supplyUnits" :key="i">
+                    <tr v-for="(u, i) in n.supplyUnits" :key="i">
                     <td>{{ u.houseType }}</td>
                     <td class="num">{{ u.count == null ? '—' : u.count.toLocaleString('ko-KR') + '호' }}</td>
-                    <td>{{ u.place }}</td>
+                    <!-- LH 공급정보 API가 소재지를 거의 안 줘서 단지명을 같이 보여 줘요 -->
+                    <td>{{ [u.complex, u.place].filter(Boolean).join(' · ') || '—' }}</td>
                   </tr>
                 </tbody>
               </table>
@@ -193,7 +230,9 @@ import NoticeTags from '../../components/notice/NoticeTags.vue'
 import { getExtraQuestions, getNotice } from '../../api/notice'
 import { getProfile } from '../../api/profile'
 import { explainJudgment, judgeNotice } from '../../api/judgment'
-import { CONDITION_STATUS, JUDGMENT_STATUS, REVIEW_REASON_TEXT } from '../../constants/judgment'
+import {
+  CONDITION_STATUS, CRITERION_CODE_TEXT, JUDGMENT_STATUS, NOTE_CONDITION_LABELS, OTHER_CONDITION_LABEL, REVIEW_REASON_TEXT,
+} from '../../constants/judgment'
 import { daysLeft, monthDay, period } from '../../utils/format'
 
 const route = useRoute()
@@ -243,6 +282,50 @@ const conditionsEmptyText = computed(() => {
   if (!result.value && !judgeError.value) return '조건을 비교하고 있어요...'
   return '정리된 조건이 아직 없어요. 공고 원문을 확인해 주세요.'
 })
+
+// 신청 조건을 화면용으로 나눠요 (16번 conditions)
+// groups: 공통 조건(segment 없음) 먼저, 그다음 대상 계층별 / notes: 신청 제한 사유 · 참고 사항 / toCheck: 기타 조건
+const conditionView = computed(() => {
+  const byKey = new Map()
+  const notes = []
+  const toCheck = []
+  const seen = new Set() // notes · toCheck는 계층마다 같은 문장이 반복돼서 한 번만 보여 줘요
+  const once = (list, c) => {
+    const key = `${c.label}|${c.quote}|${c.criterion}`
+    if (!seen.has(key)) { seen.add(key); list.push(c) }
+  }
+  for (const c of result.value?.conditions ?? []) {
+    if (c.label === OTHER_CONDITION_LABEL) once(toCheck, c)
+    else if (NOTE_CONDITION_LABELS.includes(c.label)) once(notes, c)
+    else {
+      const key = c.segment ?? ''
+      if (!byKey.has(key)) byKey.set(key, [])
+      byKey.get(key).push(c)
+    }
+  }
+  const hasSegments = [...byKey.keys()].some((key) => key !== '')
+  const groups = []
+  if (byKey.has('')) groups.push({ key: '', title: hasSegments ? '공통 조건 (모두 충족해야 해요)' : '조건', items: byKey.get('') })
+  let intro = true
+  for (const [key, items] of byKey) {
+    if (key === '') continue
+    groups.push({ key, title: key, items, intro })
+    intro = false
+  }
+  return { groups, notes, toCheck }
+})
+
+// 한 묶음의 결과 개수: '충족 3 · 확인 필요 1'
+function countText(items) {
+  return ['ELIGIBLE', 'NEEDS_REVIEW', 'INELIGIBLE']
+    .map((status) => [CONDITION_STATUS[status].label, items.filter((c) => c.status === status).length])
+    .filter(([, count]) => count > 0)
+    .map(([label, count]) => `${label} ${count}`)
+    .join(' · ')
+}
+
+// 기준 글자 안의 코드 값을 화면 글자로 바꿔요 (예: 'SINGLE' → '미혼'). 모르는 코드는 그대로 둬요
+const criterionText = (text) => text.replace(/\b[A-Z][A-Z_]*[A-Z]\b/g, (code) => CRITERION_CODE_TEXT[code] ?? code)
 
 // 'YYYY-MM-DD' → 'YYYY.MM.DD'
 const fullDate = (s) => s?.replaceAll('-', '.') || '미정'
@@ -323,10 +406,12 @@ watch(() => route.params.id, async (id, _, onCleanup) => {
       houseType: unit.houseType,
       count: unit.supplyCount,
       place: unit.location,
+      complex: unit.complexName, // 단지명 (예: 서울가좌역 행복주택)
     }))
     n.value = {
       ...data,
       noticeDate: data.postDate?.slice(0, 10),
+      closeDate: data.closeDate?.slice(0, 10),
       applyStartDate: data.applyStartDate?.slice(0, 10),
       applyEndDate: data.applyEndDate?.slice(0, 10),
       supplyUnits,
@@ -352,7 +437,16 @@ watch(() => route.params.id, async (id, _, onCleanup) => {
 .qunit { align-self: center; font-size: 14px; color: var(--sub); }
 
 /* 신청 조건 */
-.conds { display: flex; flex-direction: column; gap: 10px; margin: 0; padding: 16px 24px 20px; list-style: none; }
+.cgroups { display: flex; flex-direction: column; gap: 22px; padding: 16px 24px 22px; }
+.cgroup__intro { margin: 0 0 10px; padding: 10px 12px; border-radius: 10px; background: var(--n-25); font-size: 13.5px; color: var(--sub); }
+.cgroup__head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
+.cgroup__title { margin: 0; font-size: 15px; color: var(--ink); }
+.cgroup__count { font-size: 12.5px; color: var(--mute); white-space: nowrap; }
+.cgroup__desc { margin: -4px 0 10px; font-size: 13px; color: var(--mute); }
+.cgroup--check { padding: 14px 16px; border: 1px dashed var(--line-strong); border-radius: 12px; }
+.notes { display: flex; flex-direction: column; gap: 8px; margin: 0; padding-left: 18px; font-size: 13.5px; line-height: 1.6; color: var(--sub); }
+.notes b { margin-right: 4px; color: var(--ink); }
+.conds { display: flex; flex-direction: column; gap: 10px; margin: 0; padding: 0; list-style: none; }
 .cond { padding: 14px 16px; border: 1px solid var(--line); border-radius: 12px; }
 .cond__top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .cond__label { font-size: 15px; color: var(--ink); }

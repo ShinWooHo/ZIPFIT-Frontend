@@ -15,6 +15,25 @@ export const CONDITION_STATUS = {
     INELIGIBLE: { label: '불충족', badge: 'badge--no' },
 }
 
+// 조건 기준에 코드 값으로 오는 것 → 화면 글자 (예: '기준: SINGLE' → '기준: 미혼')
+// 혼인 여부는 회원가입 화면, 학업·직업 상태는 입력 항목(12번) 선택지와 같은 이름이에요
+export const CRITERION_CODE_TEXT = {
+    TRUE: '예',
+    FALSE: '아니요',
+    SINGLE: '미혼',
+    ENGAGED: '예비 신혼부부',
+    MARRIED: '기혼',
+    STUDENT: '대학생',
+    JOB_SEEKER: '취업준비생',
+    EARLY_CAREER: '사회초년생',
+    NONE: '해당없음',
+}
+
+// 16번 조건 이름(label) 중 따로 모아 보여 줄 것 (DB rule_field의 이름과 같아요)
+export const OTHER_CONDITION_LABEL = '기타 조건'                 // 자동으로 비교할 수 없는 조건 → '공고문에서 직접 확인'
+export const NOTE_CONDITION_LABELS = ['신청 제한 사유', '참고 사항'] // 입력 없이 통과로 보는 안내 → '신청 제한 사유 · 참고 사항'
+
+
 // 확인 필요일 때 이유 (16번 reviewReason) → '내 판정' 카드 안내 문장
 export const REVIEW_REASON_TEXT = {
     NOTICE_NOT_APPROVED: '이 공고의 조건은 아직 검수 중이에요. 검수가 끝나면 정확한 결과를 보여 드려요.',
