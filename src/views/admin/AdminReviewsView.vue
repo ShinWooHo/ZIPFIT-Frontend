@@ -11,8 +11,8 @@
     <div v-if="tab === 'REVIEW_REQUIRED'" class="callout" style="margin-bottom:16px">
       <AppIcon name="info" />
       <div>
-        <b>접수 시작이 가까운 공고부터 보여 드려요.</b>
-        확인 필요 공고는 승인해야 사용자 판정에 쓰여요. 검증을 통과한 공고는 자동으로 승인되고, 추출에 실패한 공고도 여기로 와요.
+        <b>관리자가 확인할 공고예요.</b>
+        승인해야 사용자 판정에 쓰여요. 검증을 통과한 LH 공고는 자동으로 승인되고, SH 공고와 검증 · 추출에 실패한 공고가 여기로 와요.
       </div>
     </div>
 
@@ -60,7 +60,8 @@
             </div>
             <div class="nrow__title">{{ n.title }}</div>
             <div class="nrow__org">
-              {{ n.noticeNo ? `공고번호 ${n.noticeNo}` : 'SH 관리자 등록' }} · {{ n.region || '지역 추출 전' }} · {{ n.source === 'SH' ? '등록' : '수집' }} {{ fmtAt(n.collectedAt) }}
+              <!-- 출처 · 지역(공고 상세 8번) · 게시일. 없는 칸은 빼요 -->
+              {{ n.source === 'SH' ? 'SH 관리자 등록' : 'LH 자동 수집' }}<template v-if="n.region"> · {{ n.region }}</template><template v-if="n.collectedAt"> · 게시 {{ monthDay(n.collectedAt.slice(0, 10)) }}</template>
             </div>
           </div>
 
@@ -106,9 +107,9 @@ import { getReviews } from '../../api/admin'
 import { byApplyStart, fmtAt, startBadge } from '../../constants/admin'
 import { monthDay } from '../../utils/format'
 
+// '승인됨' 탭은 뺐어요: 승인된 공고 목록 API가 없어요 (승인된 공고는 공고 찾기에서 볼 수 있어요)
 const TABS = [
   { key: 'REVIEW_REQUIRED', label: '확인 필요' },
-  { key: 'APPROVED', label: '승인됨' },
 ]
 
 const route = useRoute()
@@ -126,9 +127,9 @@ async function load() {
   loading.value = true
   error.value = ''
   try {
-    const [r, a] = await Promise.all([getReviews('REVIEW_REQUIRED'), getReviews('APPROVED')])
+    // 남은 조건 수를 보여 주려고 공고마다 상세도 같이 불러요 (withCounts)
+    const r = await getReviews('REVIEW_REQUIRED', { withCounts: true })
     lists.REVIEW_REQUIRED = r.data
-    lists.APPROVED = a.data
   } catch (e) {
     error.value = e.message || '잠시 후 다시 시도해 주세요.'
   } finally {

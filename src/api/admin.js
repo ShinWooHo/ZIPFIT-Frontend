@@ -1,111 +1,160 @@
-import { MOCK_ADMIN_NOTICES, MOCK_REVIEW_LOGS, MOCK_ADMIN_STATS } from '../mocks/admin'
-import { ruleText } from '../constants/admin'
-import { daysFromToday } from '../utils/format'
+import client from './client'
+import { MOCK_REVIEW_LOGS, MOCK_ADMIN_STATS } from '../mocks/admin'
+import { FIELD_LABEL, RUN_STAGE, criterionOf, modelName } from '../constants/admin'
 
-// 관리자 화면 API (명세서 23~27번 + 명세에 없는 대시보드 · 다시 추출)
-// 지금은 API가 없어서 예시 데이터를 돌려줘요. 실제 API처럼 { data } 모양으로 돌려주니까,
-// 연결할 때는 함수 안만 client 호출로 바꾸면 화면은 안 고쳐도 돼요.
-//   예: return client.get('/admin/reviews', { params: { status } })
-// 주의: 화면 주소 /admin/reviews 와 API 주소 GET /admin/reviews 가 같아요.
-//   vite.config.js 프록시에 넣을 때 화면 요청(HTML)은 Vue가 받게 빼야 해요 (bypass로 Accept가 text/html이면 /index.html).
-// 고치기 · 승인처럼 바꾸는 요청은 예시 데이터를 메모리에서만 바꿔요 (새로고침하면 처음으로 돌아가요).
+// 관리자 화면 API
+// 23 · 24 · 25 · 26 · 조건 추가는 실제 백엔드(장승훈 님)를 불러요.
+// 백엔드는 DB 모양(fieldCode · valueNum · verified …)으로 주니까, 여기서 화면이 쓰는 모양(label · criterion · check …)으로 바꿔요.
+// 27 수정 이력(김하은 님) · 대시보드 숫자 · 다시 추출은 아직 API가 없어서 예시 데이터예요.
 
-const notices = structuredClone(MOCK_ADMIN_NOTICES) // 원본 예시는 그대로 두고 복사본을 바꿔요
-const logs = structuredClone(MOCK_REVIEW_LOGS)
-const ADMIN_NAME = '관리자' // 실제로는 서버가 로그인한 관리자로 기록해요
-
-const warnCount = (n) => n.rules.filter((r) => r.check === 'WARN').length
-
-// 목록에 보여 줄 칸만 (조건 · 추출 기록은 빼고 개수만)
-function summary(n) {
-  const { rules, runs, ...rest } = n
-  return { ...rest, ruleCount: rules.length, warnCount: warnCount(n) }
-}
-
-// 지금 시각 → '2026-11-27T14:05:00'
-function now() {
-  const t = new Date()
-  const p = (v) => String(v).padStart(2, '0')
-  return `${daysFromToday(0)}T${p(t.getHours())}:${p(t.getMinutes())}:00`
-}
-
-// 실제 API의 오류 모양 (api/client.js도 이 모양으로 넘겨요)
+// 백엔드 오류와 같은 모양 (api/client.js도 이 모양으로 넘겨요)
 const error = (status, code, message) => ({ success: false, status, code, message })
 
-function findNotice(noticeId) {
-  const n = notices.find((x) => x.noticeId === Number(noticeId))
-  if (!n) throw error(404, 'NOTICE_NOT_FOUND', '공고를 찾을 수 없어요.')
-  return n
-}
-
-function findRule(ruleId) {
-  for (const n of notices) {
-    const r = n.rules.find((x) => x.ruleId === Number(ruleId))
-    if (r) return { n, r }
+// 마지막 추출 기록 → 검수 이유 한 줄 · 자세한 설명
+function reasonOf(source, run) {
+  if (!run) return { reviewReason: '추출 기록이 없어요', reviewDetail: '' }
+  const why = (run.failureReason || '').split('\n').filter(Boolean)
+  if (run.result === 'PASS') {
+    return source === 'SH'
+      ? { reviewReason: 'SH 공고 · 관리자 확인', reviewDetail: 'AI 추출이 자동 검증을 통과했어요. SH 공고는 관리자가 확인한 뒤 공개해요.' }
+      : { reviewReason: '검증 통과', reviewDetail: '' }
   }
-  throw error(404, 'RULE_NOT_FOUND', '조건을 찾을 수 없어요.')
+  return {
+    reviewReason: why[0] || '자동 검증을 통과하지 못했어요',
+    reviewDetail: why.slice(1).join(' · '),
+  }
 }
 
-function addLog(n, r, kind, before, after, memo) {
-  logs.unshift({
-    loggedAt: now(), admin: ADMIN_NAME, noticeId: n.noticeId, noticeTitle: n.title,
-    ruleLabel: r ? r.label : null, before, after, kind, memo: memo ?? '',
-  })
+// 추출 기록 한 줄 (백엔드 ExtractionRunSummary → 화면)
+const toRun = (r) => ({
+  runAt: r.createdAt,
+  model: modelName(r.model),
+  stage: RUN_STAGE[r.stage] ?? r.stage,
+  result: r.result,
+  message: r.result === 'PASS' ? '검증 통과' : (r.failureReason || '검증 실패').replaceAll('\n', ' · '),
+})
+
+// 조건 한 줄 (백엔드 ReviewRule → 화면). raw는 고치기(25)에서 그대로 다시 보내요
+const toRule = (r) => ({
+  ruleId: r.ruleId,
+  segment: r.segment || '공통',
+  label: FIELD_LABEL[r.fieldCode] ?? r.fieldCode,
+  criterion: criterionOf(r),
+  quote: r.quote,
+  quotePage: r.quotePage,
+  valueState: r.valueState,
+  check: r.verified ? 'OK' : 'WARN',
+  issue: r.verified ? '' : '자동 검증을 통과하지 못한 줄이에요. 원문 문장이나 금액을 공고문과 비교해 주세요.',
+  quoteMissing: false,
+  raw: r,
+})
+
+// 목록 한 건 (백엔드 ReviewItem → 화면)
+const toSummary = (n) => ({
+  noticeId: n.noticeId,
+  title: n.title,
+  source: n.source,
+  supplyType: n.supplyType,
+  extractStatus: n.extractStatus,
+  collectedAt: n.postDate,
+  noticeNo: null, region: null, applyStartDate: null, applyEndDate: null, originalNoticeId: null,
+  ...reasonOf(n.source, n.latestExtractionRun),
+  ruleCount: null, warnCount: null,
+})
+
+// 검수 API(23 · 24)에는 지역 · 접수 기간이 없어서 공고 상세(8번 GET /notices/{id})에서 채워요. 못 불러오면 비워 둬요
+async function addNoticeInfo(n) {
+  try {
+    const { data } = await client.get(`/notices/${n.noticeId}`)
+    n.region = data.region
+    n.supplyType = n.supplyType || data.supplyType
+    n.applyStartDate = data.applyStartDate?.slice(0, 10) ?? null // 'YYYY-MM-DD'만 (D-day 계산용)
+    n.applyEndDate = data.applyEndDate?.slice(0, 10) ?? null
+  } catch {
+    // 지역 · 날짜는 없어도 검수는 할 수 있어요
+  }
 }
 
-// 23 검수 대상 목록 (GET /admin/reviews, 담당 B). status: REVIEW_REQUIRED 또는 APPROVED
-export async function getReviews(status = 'REVIEW_REQUIRED') {
-  return { data: notices.filter((n) => n.extractStatus === status).map(summary) }
+// 23 검수 대상 목록 (GET /admin/reviews?page=). 백엔드는 검수 필요(REVIEW_REQUIRED) 공고만 줘요
+// withCounts: 목록에 '남은 조건' 수 · 지역 · 접수 기간을 보여 줄 때만 공고마다 상세(24 · 8)를 한 번씩 더 불러요
+export async function getReviews(status = 'REVIEW_REQUIRED', { withCounts = false } = {}) {
+  if (status !== 'REVIEW_REQUIRED') return { data: [] } // 승인된 공고 목록 API는 없어요
+  const items = []
+  for (let page = 0; page < 20; page++) { // 한 쪽에 10건씩, 넉넉히 200건까지
+    const { data } = await client.get('/admin/reviews', { params: { page } })
+    items.push(...data.items)
+    if (!data.hasNext) break
+  }
+  const list = items.map(toSummary)
+  if (withCounts) {
+    await Promise.all(list.map(async (n) => {
+      try {
+        const { data } = await client.get(`/admin/reviews/${n.noticeId}`)
+        n.ruleCount = data.rules.length
+        n.warnCount = data.rules.filter((r) => !r.verified).length
+      } catch {
+        // 한 건을 못 불러와도 목록은 보여 줘요
+      }
+      await addNoticeInfo(n)
+    }))
+  }
+  return { data: list }
 }
 
-// 24 검수 상세 (GET /admin/reviews/{noticeId}, 담당 B): 추출한 조건 · 원문 근거 · 추출 기록
+// 24 검수 상세 (GET /admin/reviews/{noticeId}): 추출한 조건 · 원문 근거 · 추출 기록
 export async function getReview(noticeId) {
-  return { data: structuredClone(findNotice(noticeId)) }
-}
-
-// 25 조건 수정 (PUT /admin/rules/{ruleId}, 담당 B). 저장하면 수정 이력에 한 줄 남아요
-// 기준 값을 글자 하나로 받아요. 실제 표는 value_num · value_text 등으로 나뉘어서 요청 모양은 연결할 때 맞춰요 (docs/07 관리자 목업 9번)
-export async function updateRule(ruleId, { valueState, segment, criterion, quote, quotePage, memo }) {
-  const { n, r } = findRule(ruleId)
-  const before = ruleText(r)
-  Object.assign(r, {
-    valueState, segment, quote, quotePage,
-    criterion: valueState === 'VALUE' ? criterion : '',
-    check: 'EDITED', issue: '', quoteMissing: false,
-  })
-  addLog(n, r, 'EDIT', before, ruleText(r), memo)
-  return { data: structuredClone(r) }
-}
-
-// '이대로 맞아요' (값을 바꾸지 않고 확인). 명세에 따로 없어요
-// → 25번에 같은 값을 보낼지, 따로 만들지 정해야 해요 (docs/07 관리자 목업 6번)
-export async function confirmRule(ruleId) {
-  const { n, r } = findRule(ruleId)
-  r.check = 'CONFIRMED'
-  r.issue = ''
-  addLog(n, r, 'CONFIRM', ruleText(r), ruleText(r), '값을 바꾸지 않고 확인')
-  return { data: structuredClone(r) }
-}
-
-// 26 검수 승인 (POST /admin/reviews/{noticeId}/approve, 담당 B). 승인하면 판정에 쓰여요
-export async function approveReview(noticeId) {
-  const n = findNotice(noticeId)
-  if (!n.rules.length || warnCount(n)) {
-    throw error(400, 'REVIEW_NOT_DONE', '확인 필요 조건을 먼저 정리해 주세요.')
+  const { data } = await client.get(`/admin/reviews/${noticeId}`)
+  const notice = {
+    ...toSummary(data),
+    detailUrl: data.detailUrl,
+    registeredBy: null, approvedBy: null, approvedAt: null,
+    fileName: null, pageCount: 0, // 공고문 PDF를 화면에 보여 주는 API는 아직 없어요
+    runs: [...data.extractionRuns].reverse().map(toRun), // 백엔드는 최신순 → 화면은 시간순
+    rules: data.rules.map(toRule),
   }
-  n.extractStatus = 'APPROVED'
-  n.approvedBy = ADMIN_NAME
-  n.approvedAt = now()
-  addLog(n, null, 'APPROVE', '', '', '')
-  return { data: summary(n) }
+  await addNoticeInfo(notice)
+  return { data: notice }
 }
 
-// 27 수정 이력 (GET /admin/review-logs, 담당 D 김하은)
+// 25 조건 수정 (PUT /admin/rules/{ruleId}). 바꾸지 않은 칸(순위 · 가구원 수 · 소득 기준 등)은 원래 값 그대로 보내요
+// 저장하면 백엔드가 수정 이력(review_log)에 전 · 후 값을 남겨요
+export async function updateRule(ruleId, raw, { valueState, segment, valueNum, valueText, quote, quotePage }) {
+  await client.put(`/admin/rules/${ruleId}`, {
+    segment: segment && segment !== '공통' ? segment : null,
+    rankNo: raw.rankNo,
+    fieldCode: raw.fieldCode,
+    householdSize: raw.householdSize,
+    valueState,
+    valueNum: valueState === 'VALUE' ? valueNum : null,
+    valueText: valueState === 'VALUE' ? valueText : null,
+    incomeBasis: raw.incomeBasis,
+    addonKind: raw.addonKind,
+    childTier: raw.childTier,
+    quote: quote || null,
+    quotePage,
+  })
+  return { data: { ruleId, quotePage } }
+}
+
+// 26 검수 승인 (POST /admin/reviews/{noticeId}/approve). 승인하면 공개(APPROVED)되고 판정에 쓰여요
+export async function approveReview(noticeId) {
+  return client.post(`/admin/reviews/${noticeId}/approve`)
+}
+
+// 공고문 PDF (명세 외 GET /admin/notices/{noticeId}/pdf, 관리자만). 화면 안에서 열 수 있게 Blob으로 받아요
+// client가 응답 본문만 돌려줘서, 여기서는 받은 값이 바로 PDF 파일 내용이에요
+export async function getNoticePdf(noticeId) {
+  const data = await client.get(`/admin/notices/${noticeId}/pdf`, { responseType: 'blob' })
+  return new Blob([data], { type: 'application/pdf' })
+}
+
+
+// 27 수정 이력 (GET /admin/review-logs, 담당 D 김하은) — 아직 API가 없어서 예시
 export async function getReviewLogs() {
-  return { data: structuredClone(logs) }
+  return { data: structuredClone(MOCK_REVIEW_LOGS) }
 }
 
-// 대시보드 숫자. 명세에 없어요 (docs/07 관리자 목업 1 · 2번)
+// 대시보드 숫자. 명세에 없어요 (docs/07 관리자 목업 1 · 2번) — 예시
 export async function getAdminStats() {
   return { data: structuredClone(MOCK_ADMIN_STATS) }
 }

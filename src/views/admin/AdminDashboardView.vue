@@ -194,7 +194,7 @@ async function load() {
   loading.value = true
   error.value = ''
   try {
-    const [r, a, l, s] = await Promise.all([getReviews('REVIEW_REQUIRED'), getReviews('APPROVED'), getReviewLogs(), getAdminStats()])
+    const [r, a, l, s] = await Promise.all([getReviews('REVIEW_REQUIRED', { withCounts: true }), getReviews('APPROVED'), getReviewLogs(), getAdminStats()])
     reviews.value = r.data.sort(byApplyStart)
     approved.value = a.data
     logs.value = l.data
