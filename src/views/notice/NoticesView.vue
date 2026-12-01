@@ -9,7 +9,7 @@
         <label class="search">
           <AppIcon name="search" />
           <span class="sr-only">공고 검색</span>
-          <input v-model.trim="q" class="input" type="search" placeholder="현재 페이지에서 공고명 찾기">
+          <input v-model.trim="q" class="input" type="search" placeholder="공고명으로 찾기">
         </label>
       </div>
 
@@ -32,8 +32,8 @@
       </div>
 
       <!-- 불러오기 실패 / 불러오는 중 / 결과 없음 / 목록 -->
-      <p v-if="loadError" class="text-error" role="alert">{{ loadError }}</p>
-      <p v-else-if="!loaded" class="mute">공고를 불러오는 중이에요...</p>
+      <p v-if="shownError" class="text-error" role="alert">{{ shownError }}</p>
+      <p v-else-if="shownLoading" class="mute">공고를 불러오는 중이에요...</p>
       <div v-else-if="!list.length" class="card">
         <div class="empty">
           <AppIcon name="search" />
@@ -65,7 +65,11 @@
           <AppIcon name="chevron-right" />
         </RouterLink>
       </div>
-      <div v-if="totalPages > 1" class="nlist__foot" aria-label="공고 목록 페이지">
+      <!-- 검색 중에는 모든 쪽에서 찾은 결과를 한 번에 보여 줘서 쪽 버튼 대신 건수를 보여 줘요 -->
+      <div v-if="searching && !shownLoading && list.length" class="nlist__foot">
+        <span>전체 공고에서 {{ list.length }}건 찾았어요</span>
+      </div>
+      <div v-else-if="!searching && totalPages > 1" class="nlist__foot" aria-label="공고 목록 페이지">
         <button class="btn btn--soft btn--sm" type="button" :disabled="!loaded || page <= 1" @click="page--">이전</button>
         <span>{{ page }} / {{ totalPages }}</span>
         <button class="btn btn--soft btn--sm" type="button" :disabled="!loaded || page >= totalPages" @click="page++">다음</button>
@@ -106,9 +110,30 @@ const judgmentState = ref('loading') // 'loading' 불러오는 중 / 'done' 다 
 // 공고 하나의 판정 배지 { label, badge } (판정이 아직 없으면 undefined)
 const verdictOf = (notice) => JUDGMENT_STATUS[judgments.value[notice.noticeId]]
 
+// 검색: 지금 보는 쪽만 찾으면 다른 쪽 공고가 안 나와서(예: 23번째 공고는 2쪽), 검색어가 있으면 모든 쪽을 받아서 찾아요
+const allNotices = ref([]) // 검색할 때 쓰는 지금 필터의 전체 공고
+const allKey = ref('')     // allNotices를 받은 필터 (유형|지역). 필터가 바뀌면 다시 받아요
+const searchError = ref('')
+const searching = computed(() => q.value.length > 0)
+const filterKey = computed(() => `${type.value}|${region.value}`)
+const searchReady = computed(() => allKey.value === filterKey.value)
+
+// 화면에 보여 줄 상태: 검색 중이면 전체 공고 기준, 아니면 지금 쪽 기준
+const shownError = computed(() => (searching.value ? searchError.value : loadError.value))
+const shownLoading = computed(() => (searching.value ? !searchReady.value : !loaded.value))
+
 const list = computed(() => {
+  if (!searching.value) return notices.value
+  if (!searchReady.value) return []
   const word = q.value.toLowerCase()
-  return notices.value.filter((notice) => notice.title.toLowerCase().includes(word))
+  return allNotices.value.filter((notice) => notice.title.toLowerCase().includes(word))
+})
+
+// 날짜는 'YYYY-MM-DD'까지만 써요 (마감 배지 · 기간 표시)
+const toRow = (notice) => ({
+  ...notice,
+  applyStartDate: notice.applyStartDate?.slice(0, 10),
+  applyEndDate: notice.applyEndDate?.slice(0, 10),
 })
 
 function resetFilters() {
@@ -142,11 +167,7 @@ watch([type, region, page], async ([supplyType, selectedRegion, currentPage], _,
   try {
     const { data } = await getNotices({ supplyType, region: selectedRegion, page: currentPage })
     if (!current) return
-    notices.value = data.notices.map((notice) => ({
-      ...notice,
-      applyStartDate: notice.applyStartDate?.slice(0, 10),
-      applyEndDate: notice.applyEndDate?.slice(0, 10),
-    }))
+    notices.value = data.notices.map(toRow)
     totalPages.value = data.totalPages
   } catch (error) {
     if (current) loadError.value = error.message || '공고를 불러오지 못했어요.'
@@ -154,6 +175,28 @@ watch([type, region, page], async ([supplyType, selectedRegion, currentPage], _,
     if (current) loaded.value = true
   }
 }, { immediate: true })
+
+// 검색어가 생기면(또는 검색 중에 필터를 바꾸면) 지금 필터의 모든 쪽을 한 번 받아 둬요
+// 한 번 받은 뒤에는 글자를 더 쳐도 다시 부르지 않아요. 공고 목록 API는 한 번에 50개까지 줘요
+watch([searching, filterKey], async ([on, key], _, onCleanup) => {
+  if (!on || allKey.value === key) return
+  let current = true
+  onCleanup(() => { current = false })
+  searchError.value = ''
+  try {
+    const rows = []
+    for (let p = 1, total = 1; p <= total; p++) {
+      const { data } = await getNotices({ supplyType: type.value, region: region.value, page: p, size: 50 })
+      if (!current) return
+      rows.push(...data.notices.map(toRow))
+      total = data.totalPages
+    }
+    allNotices.value = rows
+    allKey.value = key
+  } catch (error) {
+    if (current) searchError.value = error.message || '공고를 불러오지 못했어요.'
+  }
+})
 
 onMounted(async () => {
   const profile = await getProfile().catch(() => null)
