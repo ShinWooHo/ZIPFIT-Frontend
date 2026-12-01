@@ -5,6 +5,7 @@
 const SITES = {
   gov: 'https://www.gov.kr/mw/AA020InfoCappView.do?HighCtgCD=A01010001&CappBizCD=13100000015', // 정부24 주민등록등본
   home: 'https://www.applyhome.co.kr/ap/apd/selectHousePosesnList.do', // 청약홈 주택소유 확인
+  household: 'https://www.applyhome.co.kr/ra/rab/selectHshldInfoProvdAgreRequestView.do', // 청약홈 세대구성원 등록/조회 (가구원 것은 동의를 받아야 보여요)
   tax: 'https://hometax.go.kr/websquare/websquare.html?w2xPath=/ui/pp/index_pp.xml&tmIdx=02&tm2lIdx=0206000000&tm3lIdx=0206070000', // 홈택스 소득금액증명
   myhome: 'https://www.myhome.go.kr/hws/portal/dgn/selectSelfDiagnosisIntroView.do', // 마이홈 자가진단
   kidi: 'https://www.kidi.or.kr/user/car/carprice.do', // 보험개발원 차량기준가액
@@ -33,7 +34,7 @@ export const PROFILE_GUIDE = {
     ask: '본인을 포함한 가구원 모두 무주택인가요? 1인 가구라면 본인의 무주택 여부를 선택해 주세요. 가구원의 주택 소유를 확인하기 어렵다면 ‘모름’을 골라 주세요.',
     q: '가구원은 누구까지예요?',
     a: '주민등록등본에 함께 오른 배우자, 직계존속·비속이에요. 혼자 살면 본인의 무주택 여부를 그대로 답하세요.',
-    link: { url: SITES.home, text: '청약홈에서 주택소유 확인하기', hint: '인증서로 로그인하면 바로 주택소유확인 화면이 나와요' },
+    link: { url: SITES.household, text: '청약홈에서 가구원 동의 요청하기', hint: '가구원을 등록하고, 가구원이 자기 인증서로 ‘세대구성원 동의’를 하면 가구원 주택소유도 볼 수 있어요' },
   },
   HOUSEHOLD_SIZE: {
     ask: '가구원 수를 입력해 주세요.',
