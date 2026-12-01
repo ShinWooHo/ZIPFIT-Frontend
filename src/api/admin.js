@@ -1,11 +1,11 @@
 import client from './client'
-import { MOCK_REVIEW_LOGS, MOCK_ADMIN_STATS } from '../mocks/admin'
-import { FIELD_LABEL, RUN_STAGE, criterionOf, modelName } from '../constants/admin'
+import { MOCK_ADMIN_STATS } from '../mocks/admin'
+import { FIELD_LABEL, RUN_STAGE, criterionOf, modelName, ruleText } from '../constants/admin'
 
 // 관리자 화면 API
 // 23 · 24 · 25 · 26 · 조건 추가는 실제 백엔드(장승훈 님)를 불러요.
 // 백엔드는 DB 모양(fieldCode · valueNum · verified …)으로 주니까, 여기서 화면이 쓰는 모양(label · criterion · check …)으로 바꿔요.
-// 27 수정 이력(김하은 님) · 대시보드 숫자 · 다시 추출은 아직 API가 없어서 예시 데이터예요.
+// 대시보드 숫자 · 다시 추출은 아직 API가 없어서 예시 데이터예요.
 
 // 백엔드 오류와 같은 모양 (api/client.js도 이 모양으로 넘겨요)
 const error = (status, code, message) => ({ success: false, status, code, message })
@@ -149,9 +149,47 @@ export async function getNoticePdf(noticeId) {
 }
 
 
-// 27 수정 이력 (GET /admin/review-logs, 담당 D 김하은) — 아직 API가 없어서 예시
+// 수정 전·후 값(JSON 글자)을 객체로. 승인 기록은 'REVIEW_REQUIRED' 같은 글자라 null이 돼요
+function parseRule(json) {
+  try {
+    return JSON.parse(json)
+  } catch {
+    return null
+  }
+}
+
+// 수정 이력 한 줄 (백엔드 AllReviewHistory → 화면)
+// 조건 값은 검수 화면과 같은 함수(criterionOf · ruleText)로 문장을 만들어서, 두 화면의 표현이 같아요
+const toLog = (l) => {
+  const edit = l.resultStatus === 'EDIT'
+  const before = edit ? parseRule(l.beforeValue) : null
+  const after = edit ? parseRule(l.afterValue) : null
+  const rule = after || before
+  const segmentOf = (r) => r?.segment || '공통'
+  // 대상 계층만 바꾼 경우(예: 청년 계층 → 공통)는 값이 같아 보이니까 계층 이름을 앞에 붙여요
+  const segmentChanged = before && after && segmentOf(before) !== segmentOf(after)
+  const textOf = (r) => {
+    if (!r) return ''
+    const text = ruleText({ valueState: r.valueState, criterion: criterionOf(r) })
+    return segmentChanged ? `[${segmentOf(r)}] ${text}` : text
+  }
+  return {
+    loggedAt: l.reviewedAt,
+    admin: l.adminName || '이름 없음',
+    noticeId: l.noticeId,
+    noticeTitle: l.noticeTitle || `${l.noticeId}번 공고`,
+    ruleLabel: rule ? (FIELD_LABEL[rule.fieldCode] ?? rule.fieldCode) : null,
+    before: textOf(before),
+    after: textOf(after),
+    kind: l.resultStatus,
+    memo: '',
+  }
+}
+
+// 26 수정 이력 (GET /admin/review-logs, 김하은 님 #47). 모든 공고의 수정 · 승인 기록, 새 기록이 위
 export async function getReviewLogs() {
-  return { data: structuredClone(MOCK_REVIEW_LOGS) }
+  const { data } = await client.get('/admin/review-logs')
+  return { data: data.map(toLog) }
 }
 
 // 대시보드 숫자. 명세에 없어요 (docs/07 관리자 목업 1 · 2번) — 예시
