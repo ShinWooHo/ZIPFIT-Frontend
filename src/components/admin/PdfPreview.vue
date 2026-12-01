@@ -1,75 +1,72 @@
 <template>
-  <!-- 검수 상세 오른쪽 공고문 보기.
-       원본 PDF를 관리자에게 주는 API가 아직 없어서 쪽을 비슷하게 그린 예시예요 (docs/07 관리자 목업 3번).
-       API가 생기면 .paper 대신 pdf.js로 그린 실제 쪽을 넣고, 위 쪽 넘기기 · 색칠 안내는 그대로 써요. -->
+  <!-- 검수 상세 오른쪽 공고문 보기 (관리자 전용 GET /admin/notices/{noticeId}/pdf).
+       브라우저의 PDF 뷰어로 원문을 그대로 보여 주고, 왼쪽 'N쪽 보기'를 누르면 그 쪽을 열어요 -->
   <section id="pdfv" class="card pdfv" aria-label="공고문 원문">
-    <div v-if="!notice.fileName" class="empty">
-      <AppIcon name="file" /><b>공고문을 아직 받지 못했어요</b>내려받기에 성공하면 여기에서 원문과 나란히 볼 수 있어요.
+    <p v-if="loading" class="empty">공고문을 불러오는 중이에요</p>
+    <div v-else-if="!url" class="empty">
+      <AppIcon name="file" /><b>공고문 PDF를 불러오지 못했어요</b>서버에 공고문 파일이 없거나 잠시 연결이 안 돼요. 위쪽 버튼으로 기관 사이트에서 원문을 볼 수 있어요.
     </div>
     <template v-else>
       <div class="pdfv__bar">
         <AppIcon name="file" />
-        <span class="pdfv__name" :title="notice.fileName">{{ notice.fileName }}</span>
-        <button type="button" class="icon-btn" aria-label="이전 쪽" :disabled="page <= 1" @click="go(-1)"><AppIcon name="chevron-left" /></button>
-        <span class="num pdfv__pg"><b>{{ page }}</b> / {{ notice.pageCount }}쪽</span>
-        <button type="button" class="icon-btn" aria-label="다음 쪽" :disabled="page >= notice.pageCount" @click="go(1)"><AppIcon name="chevron-right" /></button>
+        <span class="pdfv__name" :title="notice.title">{{ notice.title }}</span>
+        <span class="num pdfv__pg"><b>{{ page }}</b>쪽</span>
+        <a class="btn btn--ghost btn--sm" :href="url" target="_blank" rel="noopener">새 창</a>
       </div>
-      <p v-if="hint" class="pdfv__hl"><AppIcon :name="hint.icon" />{{ hint.text }}</p>
-      <div class="pdfv__stage">
-        <div class="paper">
-          <template v-if="page === 1">
-            <h3 class="paper__title">{{ notice.title }}</h3>
-            <p class="paper__meta">{{ notice.source === 'SH' ? '서울주택도시공사' : '한국토지주택공사' }}<template v-if="notice.noticeNo"> 공고 제{{ notice.noticeNo }}호</template></p>
-          </template>
-          <h4>{{ PAGE_HEAD[page] || '4. 기타 안내' }}</h4>
-          <!-- 이 쪽에 있는 근거 문장들. 고른 조건의 문장은 노란 색칠 -->
-          <p v-for="r in quotes" :key="r.ruleId">
-            <b v-if="r.segment !== '공통'">[{{ r.segment }}] </b>
-            <mark v-if="r.ruleId === focusId">{{ r.quote }}</mark><template v-else>{{ r.quote }}</template>
-          </p>
-          <p>{{ FILLER[page % 3] }}</p>
-          <div class="paper__lines"><i></i><i></i><i></i><i></i></div>
-          <span class="paper__no">- {{ page }} -</span>
-        </div>
-      </div>
+      <!-- PDF 안에는 색을 칠할 수 없어서, 고른 조건의 근거 문장을 위에 보여 줘요 (Ctrl+F로 찾기 쉽게) -->
+      <p v-if="hint" class="pdfv__hl"><AppIcon name="eye" />{{ hint }}</p>
+      <!-- 쪽이 바뀌면 key가 바뀌어서 iframe을 새로 열어요. 주소 끝 #page=N이 그 쪽을 열게 해요 -->
+      <iframe :key="page" class="pdfv__frame" :src="`${url}#page=${page}`" :title="`공고문 ${page}쪽`"></iframe>
       <p class="pdfv__foot"><AppIcon name="lock" />원본 공고문은 관리자 검수용이에요. 사용자에게는 원문 링크만 보여 줘요.</p>
     </template>
   </section>
 </template>
 
 <script setup>
-import { computed } from 'vue'
+import { computed, onUnmounted, ref, watch } from 'vue'
 import AppIcon from '../common/AppIcon.vue'
+import { getNoticePdf } from '../../api/admin'
 
-// notice: 공고 (fileName · pageCount · rules), page: 보는 쪽 (v-model:page), focusId: 색칠할 조건 번호
+// notice: 공고 (noticeId · title · rules), page: 보는 쪽 (v-model:page), focusId: 고른 조건 번호
 const props = defineProps({
   notice: { type: Object, required: true },
   page: { type: Number, required: true },
   focusId: { type: Number, default: null },
 })
-const emit = defineEmits(['update:page'])
+// ready: PDF를 불러왔는지 (검수 화면이 'N쪽 보기' 버튼을 보여 줄지 정해요)
+const emit = defineEmits(['update:page', 'ready'])
 
-// 예시 그림용 쪽 제목 · 채움 문장 (실제 PDF가 나오면 지워요)
-const PAGE_HEAD = { 1: '1. 공급 개요', 2: '1-1. 공급 대상 주택', 3: '2. 신청자격', 4: '2-1. 무주택 요건', 5: '2-2. 소득 기준', 6: '2-3. 자산 기준', 7: '2-4. 자동차 기준', 8: '3. 신청 방법 및 일정', 9: '3-1. 거주 · 근무 요건' }
-const FILLER = [
-  '※ 신청자격은 입주자모집공고일을 기준으로 판단합니다.',
-  '※ 세대구성원 전원의 자격을 함께 확인하며, 자격이 없는 것으로 확인되면 계약이 취소될 수 있습니다.',
-  '※ 금액 단위는 따로 적지 않으면 천원입니다.',
-]
+const url = ref('')       // 브라우저 안에서만 쓰는 PDF 주소 (blob:...)
+const loading = ref(true)
 
-function go(d) {
-  emit('update:page', Math.min(props.notice.pageCount, Math.max(1, props.page + d)))
+// 받은 PDF를 브라우저 안 주소로 바꿔요. 다른 공고로 넘어가면 이전 주소는 지워서 메모리를 비워요
+async function load(noticeId) {
+  if (url.value) URL.revokeObjectURL(url.value)
+  url.value = ''
+  loading.value = true
+  try {
+    const blob = await getNoticePdf(noticeId)
+    if (props.notice.noticeId !== noticeId) return // 기다리는 사이 다른 공고로 넘어갔으면 버려요
+    url.value = URL.createObjectURL(blob)
+  } catch {
+    url.value = ''
+  } finally {
+    loading.value = false
+    emit('ready', !!url.value)
+  }
 }
+watch(() => props.notice.noticeId, load, { immediate: true })
+onUnmounted(() => { if (url.value) URL.revokeObjectURL(url.value) })
 
-// 이 쪽에 있는 근거 문장 (이 쪽에 없다고 나온 문장은 빼요)
-const quotes = computed(() => props.notice.rules.filter((r) => r.quotePage === props.page && r.quote && !r.quoteMissing))
-
-// 위쪽 안내 한 줄: 고른 조건이 이 쪽에 있을 때만
+// 위쪽 안내 한 줄: 고른 조건이 지금 쪽에 있을 때 그 근거 문장
 const hint = computed(() => {
   const r = props.notice.rules.find((x) => x.ruleId === props.focusId)
-  if (!r || r.quotePage !== props.page) return null
-  if (r.quoteMissing) return { icon: 'search', text: 'AI가 준 문장은 이 쪽에 없어요. 이 쪽에서 비슷한 문장을 찾아 주세요.' }
-  if (r.quote) return { icon: 'eye', text: `‘${r.label}’ 근거 문장에 색을 칠했어요.` }
-  return null
+  if (!r || r.quotePage !== props.page || !r.quote) return ''
+  return `‘${r.label}’ 근거: “${r.quote}”`
 })
 </script>
+
+<style scoped>
+.pdfv__frame{display:block;width:100%;height:calc(100vh - var(--hd-h) - 170px);min-height:520px;border:0;background:var(--n-200)}
+@media (max-width:1100px){ .pdfv__frame{height:70vh} }
+</style>
