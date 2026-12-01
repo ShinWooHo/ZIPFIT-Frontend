@@ -43,7 +43,8 @@
           <template v-else>
             <tr v-for="(l, i) in shown" :key="i">
               <td data-l="일시" class="num nowrap"><div>{{ fmtAt(l.loggedAt) }}</div></td>
-              <td data-l="공고"><div><RouterLink class="link" :to="`/admin/reviews/${l.noticeId}`">{{ l.noticeTitle }}</RouterLink></div></td>
+              <!-- 공고 상세로 가요. 검수 상세(24번)는 '검수 필요' 공고만 열려서, 이력에 남는 승인된 공고는 못 열어요 -->
+              <td data-l="공고"><div><RouterLink class="link" :to="`/notices/${l.noticeId}`">{{ l.noticeTitle }}</RouterLink></div></td>
               <td data-l="내용">
                 <div>
                   <span class="tag" :class="LOG_KIND[l.kind].cls">{{ LOG_KIND[l.kind].label }}</span>
