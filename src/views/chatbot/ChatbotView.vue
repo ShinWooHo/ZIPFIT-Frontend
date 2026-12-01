@@ -64,6 +64,9 @@
                 <option value="">선택 안 함</option>
                 <option v-for="option in field.choiceOptions" :key="option.value" :value="option.value">{{ option.label }}</option>
               </select>
+                            <!-- 거주 지역은 글자로 받아요 (공고 상세와 같은 칸, 100자까지) -->
+              <input v-else-if="field.inputType === 'REGION'" v-model="conversation.answers[field.inputCode]" class="input" type="text"
+                     maxlength="100" placeholder="예: 부산광역시 수영구 광안동" :aria-label="field.label">
               <input v-else v-model="conversation.answers[field.inputCode]" class="input" :aria-label="field.label"
                      :type="field.inputType === 'DATE' ? 'date' : 'number'" step="any">
             </fieldset>
