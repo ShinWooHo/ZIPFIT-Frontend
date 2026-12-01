@@ -2,8 +2,10 @@ import axios from "axios";
 import { useAuthStore } from "../stores/auth";
 
 // 모든 API 요청이 쓰는 공통 axios
-// 주소 앞부분(localhost:8080)은 안씀/ Vite 프록시가 /auth, /api를 백엔드로 넘겨 줌
+// 모든 요청 앞에 /api를 붙여요. 예: client.get('/notices') → /api/notices
+// 개발 때는 vite 프록시가, 배포 때는 nginx가 /api를 떼고 백엔드로 넘겨요 (화면 주소 /notices와 안 겹치게)
 const client = axios.create({
+    baseURL: '/api',
     withCredentials: true, // 로그인(세션 쿠키)을 붙일 때 쿠키를 같이 보내기 위함
 })
 
