@@ -26,7 +26,7 @@
               <p class="dh__org">
                 {{ notice.source }}
                 <template v-if="notice.noticeNo"> · 공고번호 <span class="num">{{ notice.noticeNo }}</span></template>
-                <template v-else> · 관리자가 등록한 공고</template>
+                <template v-else> · {{ notice.source === 'SH' ? '관리자가 등록한 공고' : '자동 수집한 공고' }}</template>
                 <template v-if="notice.originalNoticeId">
                   · 원 공고 <RouterLink class="link" :to="`/admin/reviews/${notice.originalNoticeId}`">{{ notice.originalNoticeNo }}</RouterLink>
                 </template>
@@ -36,7 +36,7 @@
               <a v-if="notice.detailUrl" class="btn btn--secondary btn--sm" :href="notice.detailUrl" target="_blank" rel="noopener noreferrer">
                 <AppIcon name="external" />{{ notice.source === 'SH' ? 'SH 인터넷청약' : 'LH청약플러스' }}에서 보기
               </a>
-              <!-- 확인 필요 조건이 남았거나 조건이 없으면(추출 실패) 승인 버튼이 꺼져요 -->
+              <!-- 조건이 없으면(추출 실패) 승인 버튼이 꺼져요. 백엔드도 조건 없는 공고는 승인을 거절해요 -->
               <button v-if="isReview" type="button" class="btn btn--primary btn--sm" :disabled="!canApprove || busy" @click="approve">
                 <AppIcon name="check" />승인하기
               </button>
@@ -45,11 +45,13 @@
 
           <dl class="dh__meta">
             <div><AppIcon name="calendar" /><div><dt>접수 기간</dt>
-              <dd :class="{ num: notice.applyStartDate }">{{ notice.applyStartDate ? period(notice.applyStartDate, notice.applyEndDate) : '추출 후 알 수 있어요' }}</dd></div></div>
-            <div><AppIcon name="pin" /><div><dt>지역</dt><dd>{{ notice.region || '추출 후 알 수 있어요' }}</dd></div></div>
-            <div><AppIcon name="clock" /><div><dt>{{ notice.source === 'SH' ? '등록' : '수집' }}</dt>
-              <dd><span class="num">{{ fmtAt(notice.collectedAt) }}</span><template v-if="notice.registeredBy"> · {{ notice.registeredBy }}</template></dd></div></div>
-            <div><AppIcon name="file" /><div><dt>공고문</dt><dd>{{ notice.fileName ? `PDF ${notice.pageCount}쪽` : '아직 없음' }}</dd></div></div>
+              <dd :class="{ num: notice.applyStartDate }">{{ notice.applyStartDate ? period(notice.applyStartDate, notice.applyEndDate) : '미정' }}</dd></div></div>
+            <div><AppIcon name="pin" /><div><dt>지역</dt><dd>{{ notice.region || '공고 원문 참고' }}</dd></div></div>
+            <!-- 게시일 (LH 목록 API 공고게시일). SH 관리자 등록 공고는 게시일이 없어요 -->
+            <div><AppIcon name="clock" /><div><dt>게시일</dt>
+              <dd :class="{ num: notice.collectedAt }">{{ notice.collectedAt ? notice.collectedAt.slice(0, 10).replaceAll('-', '.') : '없음' }}</dd></div></div>
+            <!-- 공고문 PDF를 화면에 보여 주는 API는 아직 없어서, 원문은 위쪽 버튼으로 기관 사이트에서 봐요 -->
+            <div><AppIcon name="file" /><div><dt>공고문</dt><dd>{{ hasPdf ? '오른쪽에서 보기' : '기관 사이트에서 보기' }}</dd></div></div>
           </dl>
 
           <!-- 상태 안내 4가지: 추출 실패 / 확인 필요 조건 남음 / 다 정리함 / 승인됨 -->
@@ -62,11 +64,11 @@
           </div>
           <div v-else-if="isReview && warns" class="callout callout--warn dh__call">
             <AppIcon name="alert" />
-            <div><b>{{ notice.reviewReason }}.</b> {{ notice.reviewDetail }} 확인 필요 조건 {{ warns }}개를 고치거나 ‘이대로 맞아요’로 확인하면 승인할 수 있어요.</div>
+            <div><b>{{ notice.reviewReason }}.</b> {{ notice.reviewDetail }} 자동 검증을 통과하지 못한 조건이 {{ warns }}개 있어요. 원문과 비교해 고친 뒤 승인해 주세요.</div>
           </div>
           <div v-else-if="isReview" class="callout dh__call">
             <AppIcon name="check" />
-            <div><b>확인할 조건을 모두 정리했어요.</b> 승인하면 이 조건들이 사용자 판정에 쓰여요.</div>
+            <div><b>{{ notice.reviewReason }}.</b> {{ notice.reviewDetail }} 조건을 훑어보고 승인하면 사용자 판정에 쓰여요.</div>
           </div>
           <div v-else class="callout callout--plain dh__call">
             <AppIcon name="shield" />
@@ -122,20 +124,17 @@
                   </p>
                   <blockquote v-if="r.quote" class="quote">
                     <p>“{{ r.quote }}”</p>
-                    <cite><AppIcon name="file" />공고문 {{ r.quotePage }}쪽<b v-if="r.quoteMissing" class="quote__bad"> · 이 쪽에 없는 문장</b></cite>
+                    <cite><AppIcon name="file" /><template v-if="r.quotePage">공고문 {{ r.quotePage }}쪽</template><template v-else>쪽수 없음</template><b v-if="r.quoteMissing" class="quote__bad"> · 이 쪽에 없는 문장</b></cite>
                   </blockquote>
                   <p v-else class="rule__noq"><AppIcon name="file" />원문 근거 문장이 없어요<template v-if="r.quotePage"> · 공고문 {{ r.quotePage }}쪽</template></p>
                   <p v-if="r.check === 'WARN'" class="rule__issue"><AppIcon name="alert" /><span>{{ r.issue }}</span></p>
                   <div class="rule__act">
-                    <button v-if="r.quotePage && notice.fileName" type="button" class="btn btn--ghost btn--sm" @click="showPage(r)">
+                      <button v-if="r.quotePage && hasPdf" type="button" class="btn btn--ghost btn--sm" @click="showPage(r)">
                       <AppIcon name="eye" />{{ r.quotePage }}쪽 보기
                     </button>
                     <!-- 검증 통과 줄에도 고치기를 둬요: 코드 검증은 값이 맞는지까지는 못 봐요 (11-26 결정) -->
                     <button type="button" class="btn btn--secondary btn--sm" @click="editing = r"><AppIcon name="pencil" />고치기</button>
-                    <!-- 이대로 맞아요는 '확인 필요 + 기준 있음' 줄에만 -->
-                    <button v-if="r.check === 'WARN' && r.valueState === 'VALUE'" type="button" class="btn btn--soft btn--sm" :disabled="busy" @click="confirm(r)">
-                      <AppIcon name="check" />이대로 맞아요
-                    </button>
+                    <!-- '이대로 맞아요'는 뺐어요: 백엔드 API가 없어요. 맞으면 그대로 승인하면 돼요 -->
                   </div>
                 </li>
               </ol>
@@ -157,7 +156,7 @@
                   <div class="blist__main">
                     <div class="blist__top"><b>{{ run.stage }} · {{ run.model }}</b><span class="num mute">{{ fmtAt(run.runAt) }}</span></div>
                     <p>{{ run.result === 'PASS' ? '검증 통과' : '검증 실패' }} · {{ run.message }}</p>
-                    <p class="blist__tok num">토큰 입력 {{ run.inputTokens.toLocaleString('ko-KR') }} · 출력 {{ run.outputTokens.toLocaleString('ko-KR') }}</p>
+                    <p v-if="run.inputTokens != null" class="blist__tok num">토큰 입력 {{ run.inputTokens.toLocaleString('ko-KR') }} · 출력 {{ run.outputTokens.toLocaleString('ko-KR') }}</p>
                   </div>
                 </li>
                 <li v-if="notice.runs[notice.runs.length - 1].result === 'FAIL'">
@@ -172,7 +171,7 @@
           </div>
 
           <aside class="rv__side">
-            <PdfPreview v-model:page="page" :notice="notice" :focus-id="focusId" />
+            <PdfPreview v-model:page="page" :notice="notice" :focus-id="focusId" @ready="hasPdf = $event" />
           </aside>
         </div>
       </template>
@@ -184,16 +183,17 @@
 
 <script setup>
 import { computed, ref, watch } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import AppIcon from '../../components/common/AppIcon.vue'
 import PdfPreview from '../../components/admin/PdfPreview.vue'
 import RuleEditModal from '../../components/admin/RuleEditModal.vue'
-import { getReview, getReviews, confirmRule, approveReview, retryExtraction } from '../../api/admin'
+import { getReview, getReviews, approveReview, retryExtraction } from '../../api/admin'
 import { REVIEW_STATUS, RULE_CHECK, VALUE_STATE, byApplyStart, fmtAt, ruleText } from '../../constants/admin'
 import { period } from '../../utils/format'
 import { useUiStore } from '../../stores/ui'
 
 const route = useRoute()
+const router = useRouter()
 const ui = useUiStore()
 
 const notice = ref(null)    // 이 공고 (조건 · 추출 기록 포함)
@@ -205,10 +205,11 @@ const busy = ref(false)     // 확인 · 승인 · 다시 추출 중이면 버�
 const editing = ref(null)   // 고치기 창을 연 조건
 const page = ref(1)         // 오른쪽 공고문에서 보는 쪽
 const focusId = ref(null)   // 색칠해서 보여 줄 조건
+const hasPdf = ref(false)   // 오른쪽에 공고문 PDF를 불러왔는지 ('N쪽 보기' 버튼을 보여 줄지)
 
 const isReview = computed(() => notice.value?.extractStatus === 'REVIEW_REQUIRED')
 const warns = computed(() => notice.value?.rules.filter((r) => r.check === 'WARN').length ?? 0)
-const canApprove = computed(() => notice.value?.rules.length > 0 && warns.value === 0)
+const canApprove = computed(() => notice.value?.rules.length > 0) // 조건이 있으면 승인할 수 있어요 (백엔드 26번 기준)
 const next = computed(() => others.value[0] ?? null)
 const backTo = computed(() => ({ path: '/admin/reviews', query: { tab: notice.value?.extractStatus === 'APPROVED' ? 'APPROVED' : 'REVIEW_REQUIRED' } }))
 const approvedText = computed(() => {
@@ -294,19 +295,7 @@ async function onSaved(rule) {
   await reloadNotice()
 }
 
-// 이대로 맞아요: 값은 그대로, 확인했다는 기록만 남겨요
-async function confirm(r) {
-  busy.value = true
-  try {
-    await confirmRule(r.ruleId)
-    ui.toast('이대로 맞다고 표시했어요. 수정 이력에 남았어요')
-    await reloadNotice()
-  } catch (e) {
-    ui.toast(e.message || '저장하지 못했어요')
-  } finally {
-    busy.value = false
-  }
-}
+
 
 // 승인: 확인창 → 승인하면 판정에 쓰여요
 function approve() {
@@ -319,7 +308,8 @@ function approve() {
       try {
         await approveReview(notice.value.noticeId)
         ui.toast('승인했어요. 이제 판정에 쓰여요')
-        await load()
+                // 승인한 공고는 검수 상세(24)에서 더는 안 보여요 → 다음 공고나 목록으로 가요
+        await router.push(next.value ? `/admin/reviews/${next.value.noticeId}` : '/admin/reviews')
       } catch (e) {
         ui.toast(e.message || '승인하지 못했어요')
       } finally {

@@ -23,9 +23,11 @@
           <div class="mform__row">
             <div class="field">
               <label class="field__label" for="m-seg">대상 계층</label>
-              <select id="m-seg" v-model="form.segment" class="select select--lg">
-                <option v-for="s in segments" :key="s">{{ s }}</option>
-              </select>
+              <!-- 공고마다 계층 이름이 달라서 고를 수도, 직접 쓸 수도 있게 해요 -->
+              <input id="m-seg" v-model.trim="form.segment" class="input" list="m-seg-list" autocomplete="off">
+              <datalist id="m-seg-list">
+                <option v-for="s in segments" :key="s" :value="s" />
+              </datalist>
             </div>
             <div class="field">
               <label class="field__label" for="m-page">쪽수</label>
@@ -33,23 +35,24 @@
             </div>
           </div>
 
+          <!-- 숫자 조건(나이 · 금액 · 횟수)은 숫자 칸, 나머지(무주택 · 혼인 · 지역 · 날짜 · 문장)는 글자 칸 -->
           <div class="field">
-            <label class="field__label" for="m-val">기준 값</label>
-            <input id="m-val" ref="valInput" v-model.trim="form.criterion" class="input" placeholder="예: 3억 4,500만원 이하"
-                   autocomplete="off" :disabled="form.valueState !== 'VALUE'">
-            <p class="field__hint">금액은 원 단위로 적어요. 공고문이 천원 단위면 바꿔서 적어요. 예: 345,000천원 → 3억 4,500만원</p>
+            <label class="field__label" for="m-val">기준 값<template v-if="numeric && unit"> ({{ unit }})</template></label>
+            <input v-if="numeric" id="m-val" ref="valInput" v-model.number="form.valueNum" class="input" type="number" step="any" min="0"
+                   :disabled="form.valueState !== 'VALUE'">
+            <input v-else id="m-val" ref="valInput" v-model.trim="form.valueText" class="input" autocomplete="off"
+                   :disabled="form.valueState !== 'VALUE'">
+            <p class="field__hint">
+              <template v-if="unit === '원'">금액은 원 단위 숫자로 적어요. 공고문이 천원 단위면 바꿔서 적어요. 예: 345,000천원 → 345000000</template>
+              <template v-else-if="numeric">공고문의 기준 숫자만 적어요. 이상 · 이하는 조건 종류가 정해요 ({{ rule.label }}).</template>
+              <template v-else>지금 값: {{ rule.raw.valueText || '없음' }}. 예: TRUE(예) · SINGLE(미혼) · 2019-12-01 · 서울특별시</template>
+            </p>
           </div>
 
           <div class="field">
             <label class="field__label" for="m-quote">원문 근거 문장</label>
             <textarea id="m-quote" ref="quoteInput" v-model.trim="form.quote" class="input textarea" rows="3"
                       placeholder="공고문에 있는 문장을 그대로 옮겨 적어요"></textarea>
-          </div>
-
-          <!-- 고친 이유: review_log에 칸이 아직 없어요 (docs/07 관리자 목업 7번) -->
-          <div class="field">
-            <label class="field__label" for="m-memo">고친 이유 <span class="opt">선택</span></label>
-            <input id="m-memo" v-model.trim="form.memo" class="input" placeholder="예: 6쪽 표의 값으로 고침" autocomplete="off">
           </div>
 
           <p v-if="message" class="field__msg is-error" role="alert">{{ message }}</p>
@@ -66,7 +69,7 @@
 <script setup>
 import { nextTick, onMounted, onUnmounted, reactive, ref } from 'vue'
 import { updateRule } from '../../api/admin'
-import { SEGMENTS } from '../../constants/admin'
+import { isNumberField, unitOf } from '../../constants/admin'
 
 // notice: 공고 (제목 · 상태 · 쪽수), rule: 고칠 조건
 const props = defineProps({
@@ -75,17 +78,22 @@ const props = defineProps({
 })
 const emit = defineEmits(['close', 'saved'])
 
+// raw: 백엔드가 준 조건 그대로 (fieldCode · valueNum · valueText …). 저장할 때 바꾸지 않은 칸도 그대로 보내요
+const raw = props.rule.raw
+const numeric = isNumberField(raw.fieldCode) // 숫자로 비교하는 조건이면 숫자 칸
+const unit = unitOf(raw.fieldCode)
+
 // 입력 칸 처음 값. 미확인(NOT_STATED)이면 '기준 있음'으로 시작해요 (값을 찾아 넣는 경우가 많아서)
 const form = reactive({
   valueState: props.rule.valueState === 'NONE' ? 'NONE' : 'VALUE',
   segment: props.rule.segment,
   quotePage: props.rule.quotePage ?? '',
-  criterion: props.rule.criterion,
-  quote: props.rule.quote,
-  memo: '',
+  valueNum: raw.valueNum != null ? Number(raw.valueNum) : '',
+  valueText: raw.valueText ?? '',
+  quote: props.rule.quote ?? '',
 })
-// 계층 선택지: 이 조건의 계층이 목록에 없으면 앞에 붙여요
-const segments = SEGMENTS.includes(props.rule.segment) ? SEGMENTS : [props.rule.segment, ...SEGMENTS]
+// 계층 선택지: 이 공고에 있는 계층 이름들 + 공통
+const segments = [...new Set(['공통', ...props.notice.rules.map((r) => r.segment)])]
 
 const saving = ref(false)
 const message = ref('')
@@ -96,7 +104,8 @@ async function save() {
   message.value = ''
   const page = Number(form.quotePage) || null
   // 기준 있음이면 값 · 문장 · 쪽수가 다 있어야 해요 (판정에 쓰고 사용자에게 근거로 보여 줘서)
-  if (form.valueState === 'VALUE' && (!form.criterion || !form.quote || !page)) {
+  const hasValue = numeric ? form.valueNum !== '' && form.valueNum != null : !!form.valueText
+  if (form.valueState === 'VALUE' && (!hasValue || !form.quote || !page)) {
     message.value = '기준 있음이면 기준 값, 원문 근거 문장, 쪽수를 모두 넣어 주세요.'
     return
   }
@@ -106,13 +115,13 @@ async function save() {
   }
   saving.value = true
   try {
-    const { data } = await updateRule(props.rule.ruleId, {
+    const { data } = await updateRule(props.rule.ruleId, raw, {
       valueState: form.valueState,
       segment: form.segment,
-      criterion: form.criterion,
+      valueNum: numeric ? form.valueNum : null,
+      valueText: numeric ? null : form.valueText,
       quote: form.quote,
       quotePage: page,
-      memo: form.memo,
     })
     emit('saved', data)
   } catch (e) {

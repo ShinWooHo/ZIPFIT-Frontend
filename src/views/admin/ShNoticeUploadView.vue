@@ -58,6 +58,7 @@
                     <div v-if="registeredNotice" class="feedback success">
                         <strong>공고문을 등록했습니다</strong>
                         <span>공고 번호 {{ registeredNotice.id }} · {{ registeredNotice.title }}</span>
+                        <span>AI가 조건을 추출하고 있어요 (1~3분). 끝나면 공고 검수 목록에 떠요.</span>
                     </div>
                     <div v-if="error && !error.field" class="feedback failure">{{ error.message }}</div>
                 </div>
@@ -99,7 +100,10 @@
             <ul v-else class="history-list">
                 <li v-for="notice in history" :key="notice.noticeId" class="history-row">
                     <div class="history-info">
-                        <p class="history-meta">공고 번호 {{ notice.noticeId }} · {{ formatRegisteredAt(notice.registeredAt) }}</p>
+                        <p class="history-meta">
+                            공고 번호 {{ notice.noticeId }} · {{ formatRegisteredAt(notice.registeredAt) }}
+                        <span class="badge" :class="SH_STATUS[notice.extractStatus]?.badge">{{ SH_STATUS[notice.extractStatus]?.label ?? notice.extractStatus }}</span>
+                        </p>
                         <strong>{{ notice.title }}</strong>
                         <p class="field-hint">PDF · {{ notice.fileName }}</p>
                     </div>
@@ -138,6 +142,12 @@ const file = ref(null) // 사용자가 선택한 PDF 파일
 const pdfInput = ref(null) // 등록이나 초기화 뒤 파일 선택도 지운다.
 const submitting = ref(false) // 요청 중에는 추가 제출을 막는다.
 const registeredNotice = ref(null) // 성공 응답의 공고 번호와 제목을 표시한다.
+// 등록 내역의 추출 · 검수 상태 (47번 extractStatus). 등록 → AI 추출 중 → 검수 필요 → 공개
+const SH_STATUS = {
+    PENDING: { label: 'AI 추출 중', badge: 'badge--neutral' },
+    REVIEW_REQUIRED: { label: '검수 필요', badge: 'badge--chk' },
+    APPROVED: { label: '공개', badge: 'badge--ok' },
+}
 const error = ref(null) // 입력 항목별 또는 전체 오류를 표시한다.
 const history = ref([]) // 서버에서 읽은 등록 공고 목록
 const historyPage = ref(0) // 현재 표시하는 페이지 번호
