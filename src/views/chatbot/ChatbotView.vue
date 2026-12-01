@@ -79,7 +79,14 @@
               <span v-if="m.who === 'bot'" class="msg__av"><AppIcon name="bot" /></span>
               <div class="msg__b">
                 <span v-if="m.typing" class="typing" aria-label="답변을 쓰는 중"><i></i><i></i><i></i></span>
-                <div v-else class="msg__text">{{ m.text }}</div>
+                <div v-else class="msg__text">
+                  <template v-for="(part, partIndex) in messageParts(m.text)" :key="partIndex">
+                    <a v-if="part.href" class="msg__url" :href="part.href" target="_blank" rel="noopener noreferrer">
+                      {{ part.text }}
+                    </a>
+                    <template v-else>{{ part.text }}</template>
+                  </template>
+                </div>
                 <a v-for="link in m.guideLinks" :key="link.url" class="btn btn--soft btn--sm msg__link"
                    :href="link.url" target="_blank" rel="noopener noreferrer">
                   {{ link.label }}<AppIcon name="external" />
@@ -157,6 +164,33 @@ import { useUiStore } from '../../stores/ui'
 const route = useRoute()
 const ui = useUiStore()
 const HELP_WELCOME = CHAT_TABS.find((item) => item.key === 'HELP').welcome
+
+function messageParts(text = '') {
+  const parts = []
+  const urlPattern = /https?:\/\/[^\s<>"'`]+/gi
+  let offset = 0
+
+  for (const match of text.matchAll(urlPattern)) {
+    const punctuation = match[0].match(/[.,!?;:)\]}»”’]+$/u)?.[0] ?? ''
+    const candidate = match[0].slice(0, match[0].length - punctuation.length)
+    let href = ''
+    try {
+      const parsed = new URL(candidate)
+      if (parsed.protocol === 'http:' || parsed.protocol === 'https:') href = parsed.href
+    } catch {
+      // 유효하지 않은 URL은 링크로 만들지 않고 원문 텍스트로 유지한다.
+    }
+    if (!href) continue
+
+    if (match.index > offset) parts.push({ text: text.slice(offset, match.index) })
+    parts.push({ text: candidate, href })
+    if (punctuation) parts.push({ text: punctuation })
+    offset = match.index + match[0].length
+  }
+
+  if (offset < text.length) parts.push({ text: text.slice(offset) })
+  return parts
+}
 
 // 이전 대화 목록 (19번)
 const sessions = ref([])
@@ -478,6 +512,16 @@ watch(() => route.query.notice, selectLinkedNotice, { immediate: true })
 .msg__text {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+
+.msg__url {
+  color: var(--brand);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.msg__url:hover {
+  color: var(--brand-hover);
 }
 
 .msg__link {
