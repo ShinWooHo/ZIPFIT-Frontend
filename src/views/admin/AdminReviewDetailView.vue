@@ -311,7 +311,7 @@ function approve() {
                 // 승인한 공고는 검수 상세(24)에서 더는 안 보여요 → 다음 공고나 목록으로 가요
         await router.push(next.value ? `/admin/reviews/${next.value.noticeId}` : '/admin/reviews')
       } catch (e) {
-        ui.toast(e.message || '승인하지 못했어요')
+        ui.toast(e.message || '승인하지 못했어요', 'error')
       } finally {
         busy.value = false
       }
@@ -326,7 +326,7 @@ async function retry() {
     await retryExtraction(notice.value.noticeId)
     ui.toast('다시 추출하도록 넣었어요')
   } catch (e) {
-    ui.toast(e.message || '다시 추출하지 못했어요')
+    ui.toast(e.message || '다시 추출하지 못했어요', 'error')
   } finally {
     busy.value = false
   }

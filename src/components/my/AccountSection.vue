@@ -223,6 +223,8 @@ async function savePassword() {
   } catch (err) {
     if (err.code === 'CURRENT_PASSWORD_MISMATCH') {
       pwErrors.currentPassword = err.message
+    } else if (err.code === 'SAME_PASSWORD') {
+      pwErrors.newPassword = err.message // 지금 쓰는 비밀번호와 같을 때
     } else if (err.code === 'INVALID_INPUT' && err.errors) {
       err.errors.forEach((e) => { pwErrors[e.field] = e.reason })
     } else {

@@ -11,7 +11,7 @@
   <!-- 기혼일 때만 혼인일 -->
   <div v-if="status === 'MARRIED'" class="field marriage">
     <label class="field__label" :for="dateId">혼인일 <span class="req">필수</span></label>
-    <input :id="dateId" v-model="date" class="input date" :class="{ 'is-error': error }" type="date" :max="today" />
+    <input :id="dateId" v-model="date" class="input date" :class="{ 'is-error': error }" type="date" min="1900-01-01" :max="today" />
     <p v-if="error" class="field__msg is-error">{{ error }}</p>
     <p v-else class="field__hint">혼인신고일을 넣어 주세요. 혼인 기간이 기준인 공고를 판정할 때 써요.</p>
   </div>

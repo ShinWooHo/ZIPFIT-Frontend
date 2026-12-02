@@ -409,7 +409,7 @@ async function openSession(s) {
     question.value = ''
     scrollDown()
   } catch (error) {
-    ui.toast(error.message || '대화를 불러오지 못했어요')
+    ui.toast(error.message || '대화를 불러오지 못했어요', 'error')
   } finally {
     busy.value = false
   }
@@ -456,7 +456,7 @@ function removeSession(s) {
         sessions.value = sessions.value.filter((x) => x.sessionId !== s.sessionId)
         ui.toast('대화를 지웠어요')
       } catch (error) {
-        ui.toast(error.message || '대화를 지우지 못했어요')
+        ui.toast(error.message || '대화를 지우지 못했어요', 'error')
       }
     },
   })

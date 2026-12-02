@@ -117,7 +117,7 @@ async function doWithdraw() {
     ui.toast('탈퇴했어요. 그동안 이용해 주셔서 고마워요')
     router.push('/')
   } catch (err) {
-    ui.toast(err.message || '탈퇴하지 못했어요. 잠시 후 다시 시도해 주세요.')
+    ui.toast(err.message || '탈퇴하지 못했어요. 잠시 후 다시 시도해 주세요.', 'error')
   }
 }
 </script>
