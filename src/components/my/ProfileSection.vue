@@ -46,7 +46,7 @@
 
         <div class="ef__ctl">
           <!-- 날짜 -->
-          <input v-if="f.inputType === 'DATE'" v-model="form.birthDate" class="input" type="date" :max="today" :aria-label="f.label">
+          <input v-if="f.inputType === 'DATE'" v-model="form.birthDate" class="input" type="date" min="1900-01-01" :max="today" :aria-label="f.label">
 
           <!-- 여러 개 고르기 ('해당없음'은 혼자만) -->
           <div v-else-if="f.inputType === 'MULTI'" class="chips" role="group" :aria-label="f.label">
@@ -267,7 +267,7 @@ function toPayload() {
 async function save() {
   const miss = fields.value.filter((f) => !isFilled(f))
   if (miss.length) {
-    ui.toast('아직 안 채운 항목이 있어요: ' + miss.map((f) => f.label).join(', '))
+    ui.toast('아직 안 채운 항목이 있어요: ' + miss.map((f) => f.label).join(', '), 'error')
     return
   }
   const payload = toPayload()
@@ -280,7 +280,7 @@ async function save() {
     scrollToTop()
   } catch (err) {
     // 칸별 오류(400)면 첫 번째 이유를 보여 줘요
-    ui.toast(err.errors?.[0]?.reason || err.message || '저장하지 못했어요. 잠시 후 다시 시도해 주세요.')
+    ui.toast(err.errors?.[0]?.reason || err.message || '저장하지 못했어요. 잠시 후 다시 시도해 주세요.', 'error')
   } finally {
     saving.value = false
   }

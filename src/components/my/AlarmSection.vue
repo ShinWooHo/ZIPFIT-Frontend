@@ -153,7 +153,7 @@ async function save(key, value) {
     apply(res.data) // 서버가 저장한 값으로 다시 맞춰요
     ui.toast(`${NAMES[key]}을 ${value ? '켰어요' : '껐어요'}`)
   } catch (err) {
-    ui.toast(err.message || '저장하지 못했어요. 잠시 후 다시 시도해 주세요.')
+    ui.toast(err.message || '저장하지 못했어요. 잠시 후 다시 시도해 주세요.', 'error')
   } finally {
     saving.value = false
   }
@@ -166,7 +166,7 @@ async function saveInterests() {
     applyInterests(await syncInterests({ regions: regions.value, types: types.value }, interests.value))
     ui.toast('관심 조건을 저장했어요')
   } catch (err) {
-    ui.toast(err.message || '관심 조건을 저장하지 못했어요. 잠시 후 다시 시도해 주세요.')
+    ui.toast(err.message || '관심 조건을 저장하지 못했어요. 잠시 후 다시 시도해 주세요.', 'error')
     // 중간에 실패하면 서버에 실제로 남은 목록만 다시 받아요 (화면에서 고른 건 그대로 둬서 다시 저장할 수 있게)
     try {
       const res = await getInterests()
