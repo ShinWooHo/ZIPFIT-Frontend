@@ -137,12 +137,18 @@
               </div>
             </section>
 
+            <!-- 선정 순위: 공고문의 순위 기준과 단지 · 주택형별 내 순위 (순위를 확인한 공고만 보여요) -->
+            <NoticeRankCard :notice-id="n.noticeId" />
+            <NoticeApplyStatusCard :notice-id="n.noticeId" />
+
             <!-- 일정 -->
             <section class="card">
               <div class="card__head"><h2 class="card__title">일정</h2></div>
                 <dl class="sched">
                 <div><dt>모집공고일</dt><dd class="num">{{ fullDate(n.noticeDate) }}</dd></div>
                 <div><dt>신청 기간</dt><dd class="num">{{ n.applyStartDate && n.applyEndDate ? period(n.applyStartDate, n.applyEndDate) : '미정' }}</dd></div>
+                <!-- 인터넷 접수 마감 시각 (서버가 공고문에서 읽은 값). 못 읽은 공고는 값이 없어서 줄을 숨겨요. 현장 접수는 더 일찍 끝날 수 있어요 -->
+                <div v-if="n.applyDeadline"><dt>인터넷 접수 마감</dt><dd class="num">{{ monthDayTime(n.applyDeadline) }}</dd></div>
                 <!-- 공고 마감일 (LH 목록 API CLSG_DT): 신청 기간이 없는 상시모집 공고도 이 날짜는 있어요 -->
                 <div><dt>공고 마감일</dt><dd class="num">{{ fullDate(n.closeDate) }}</dd></div>
               </dl>
@@ -227,13 +233,15 @@ import { useRoute } from 'vue-router'
 import AppIcon from '../../components/common/AppIcon.vue'
 import DdayBadge from '../../components/notice/DdayBadge.vue'
 import NoticeTags from '../../components/notice/NoticeTags.vue'
+import NoticeRankCard from '../../components/notice/NoticeRankCard.vue'
+import NoticeApplyStatusCard from '../../components/notice/NoticeApplyStatusCard.vue'
 import { getExtraQuestions, getNotice } from '../../api/notice'
 import { getProfile } from '../../api/profile'
 import { explainJudgment, judgeNotice } from '../../api/judgment'
 import {
   CONDITION_STATUS, CRITERION_CODE_TEXT, JUDGMENT_STATUS, NOTE_CONDITION_LABELS, OTHER_CONDITION_LABEL, REVIEW_REASON_TEXT,
 } from '../../constants/judgment'
-import { daysLeft, monthDay, period } from '../../utils/format'
+import { daysLeft, monthDay, monthDayTime, period } from '../../utils/format'
 
 const route = useRoute()
 
