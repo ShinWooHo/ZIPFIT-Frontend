@@ -22,6 +22,11 @@ export function monthDay(s) {
     return s.slice(5).replace('-', '.')
 }
 
+// '2026-12-04T16:00:00' → '12.04 16:00' (인터넷 접수 마감 일시)
+export function monthDayTime(s) {
+    return `${monthDay(s.slice(0, 10))} ${s.slice(11, 16)}`
+}
+
 // 신청 기간: '11.20 – 11.22'
 export function period(start, end) {
     return `${monthDay(start)} – ${monthDay(end)}`
