@@ -50,9 +50,15 @@
               </div>
               <p v-if="questionError" class="qerr field__msg is-error">{{ questionError }}</p>
               <form v-else class="qform" @submit.prevent="judge()">
-                <div v-for="q in questions" :key="q.inputCode" class="field">
+                <div v-for="q in questions" :id="`q-${q.inputCode}`" :key="q.inputCode" class="field">
                   <span class="field__label">{{ q.label }}<span class="opt">선택</span></span>
                   <p class="field__hint">{{ q.question }}</p>
+                  <!-- 모르는 값은 어디서 확인하는지 (13번 응답의 checkMethod · checkUrl, 서버 input_field에 적어 둔 값) -->
+                  <details v-if="q.checkMethod" class="qhelp">
+                    <summary><AppIcon name="help" />어디서 확인하나요?</summary>
+                    <p>{{ q.checkMethod }}</p>
+                    <a v-if="q.checkUrl" :href="q.checkUrl" target="_blank" rel="noopener">확인 사이트 열기<AppIcon name="external" /></a>
+                  </details>
                   <!-- 입력 형식(inputType)마다 칸 모양이 달라요 -->
                   <div v-if="q.inputType === 'MULTI'" class="chips">
                     <label v-for="o in q.choiceOptions" :key="o.value" class="chip">
@@ -103,6 +109,12 @@
                         “{{ c.quote }}”
                         <span v-if="c.quotePage" class="cond__page">공고문 {{ c.quotePage }}쪽</span>
                       </blockquote>
+                      <!-- 확인 필요인 조건: 왜 비교 못 했는지 + 어디서 채우는지 (reviewHint) -->
+                      <p v-if="reviewHint(c)" class="cond__fix">
+                        {{ reviewHint(c).text }}
+                        <RouterLink v-if="reviewHint(c).kind === 'profile'" :to="{ path: '/my', query: { go: 'me-profile', field: reviewHint(c).field } }">my에서 입력하기<AppIcon name="arrow-right" /></RouterLink>
+                        <button v-else-if="reviewHint(c).kind === 'question'" type="button" @click="goQuestion(reviewHint(c).code)">추가 질문에 답하기<AppIcon name="arrow-right" /></button>
+                      </p>
                     </li>
                   </ul>
                 </section>
@@ -234,6 +246,54 @@ import {
   CONDITION_STATUS, CRITERION_CODE_TEXT, JUDGMENT_STATUS, NOTE_CONDITION_LABELS, OTHER_CONDITION_LABEL, REVIEW_REASON_TEXT,
 } from '../../constants/judgment'
 import { daysLeft, monthDay, period } from '../../utils/format'
+
+// my의 '내 추가 정보'(기본 정보 8개)로 비교하는 조건 이름 → 그 항목 코드 (rule_field.label → input_code, is_basic = 1)
+// 이 조건이 확인 필요면 대부분 내 정보가 '모름'이거나 비어 있는 경우라, my의 그 항목으로 바로 보내요
+const PROFILE_CONDITION_FIELDS = new Map([
+  ['만 나이 상한', 'BIRTH_DATE'], ['만 나이 하한', 'BIRTH_DATE'],
+  ['학업·직업 상태', 'OCCUPATION_GROUPS'],
+  ['본인 무주택 여부', 'HOMELESS_SELF'], ['가구원 무주택 여부', 'HOMELESS_HOUSEHOLD'],
+  ['가구원 수 상한', 'HOUSEHOLD_SIZE'], ['가구원 수 하한', 'HOUSEHOLD_SIZE'],
+  ['본인 월소득 상한', 'MONTHLY_INCOME'],
+  ['본인 총자산 상한', 'TOTAL_ASSETS'], ['세대 총자산 상한', 'TOTAL_ASSETS'],
+  ['본인 자동차 가액 상한', 'CAR_VALUE'], ['세대 자동차 가액 상한', 'CAR_VALUE'],
+])
+// 이 공고의 추가 질문(13번)으로 비교하는 조건 이름 → 그 질문 코드 (rule_field.label → input_code, is_basic = 0)
+const QUESTION_CONDITION_FIELDS = new Map([
+  ['미성년 자녀 수 하한', 'MINOR_CHILD_COUNT'], ['미성년 자녀 수 상한', 'MINOR_CHILD_COUNT'],
+  ['막내 자녀 출생일(이 날짜 이후)', 'YOUNGEST_CHILD_BIRTH_DATE'],
+  ['청약통장 납입 횟수 하한', 'SUBSCRIPTION_PAYMENT_COUNT'],
+  ['거주 지역', 'RESIDENCE_REGION'],
+])
+
+// 확인 필요인 조건마다 '왜 비교 못 했는지'와 '어디서 채우는지'를 정해요
+// kind: 'profile'(my의 그 항목으로) · 'question'(위 추가 질문으로) · 없음(안내 글만)
+function reviewHint(c) {
+  if (c.status !== 'NEEDS_REVIEW') return null
+  // 판정 코드가 만든 줄 (BasicJudgment): 2인 이상 가구는 세대 소득이 기준인데 집핏은 본인 소득만 받아요
+  if (c.label === '가구원 소득 합산') {
+    return { text: '2인 이상 가구는 가구원 소득을 모두 더한 금액이 기준이에요. 집핏은 본인 소득만 받아서, 바로 위 기준 이하인지 직접 더해 확인해 주세요.' }
+  }
+  // 기준 값이 없으면 내 정보가 아니라 공고 조건 쪽 문제예요
+  if (!c.criterion) return { text: '공고문에서 기준 값을 자동으로 읽지 못했어요. 위 원문 문장을 직접 확인해 주세요.' }
+  const field = PROFILE_CONDITION_FIELDS.get(c.label)
+  if (field) return { kind: 'profile', field, text: '내 정보가 ‘모름’이거나 비어 있어서 비교하지 못했어요.' }
+  const code = QUESTION_CONDITION_FIELDS.get(c.label)
+  if (code && questions.value.some((q) => q.inputCode === code)) {
+    return { kind: 'question', code, text: '추가 질문에 답하지 않았거나, 그 답으로는 비교할 수 없었어요.' }
+  }
+  return { text: '자동으로 비교할 수 없는 조건이에요. 위 원문 문장을 직접 확인해 주세요.' }
+}
+
+// '추가 질문에 답하기'를 누르면: 위 추가 질문 칸으로 올라가 입력 칸에 커서를 두고 잠깐 강조해요
+function goQuestion(code) {
+  const el = document.getElementById(`q-${code}`)
+  if (!el) return
+  el.scrollIntoView({ behavior: 'smooth', block: 'center' })
+  el.querySelector('input, select')?.focus({ preventScroll: true })
+  el.classList.add('field--focus')
+  setTimeout(() => el.classList.remove('field--focus'), 2500)
+}
 
 const route = useRoute()
 
@@ -436,6 +496,13 @@ watch(() => route.params.id, async (id, _, onCleanup) => {
 .qerr { margin: 0; padding: 16px 24px 20px; }
 .qunit { align-self: center; font-size: 14px; color: var(--sub); }
 
+/* 추가 질문 '어디서 확인하나요?' (누르면 펼쳐짐) */
+.qhelp { margin-top: -4px; font-size: 13.5px; color: var(--sub); }
+.qhelp summary { display: inline-flex; align-items: center; gap: 4px; font-weight: 700; color: var(--brand); cursor: pointer; list-style: none; }
+.qhelp summary::-webkit-details-marker { display: none; }
+.qhelp p { margin: 6px 0 0; padding: 10px 12px; border-radius: 10px; background: var(--n-25); line-height: 1.6; }
+.qhelp a { display: inline-flex; align-items: center; gap: 4px; margin-top: 6px; font-weight: 700; color: var(--brand); }
+
 /* 신청 조건 */
 .cgroups { display: flex; flex-direction: column; gap: 22px; padding: 16px 24px 22px; }
 .cgroup__intro { margin: 0 0 10px; padding: 10px 12px; border-radius: 10px; background: var(--n-25); font-size: 13.5px; color: var(--sub); }
@@ -453,6 +520,12 @@ watch(() => route.params.id, async (id, _, onCleanup) => {
 .cond__crit { margin: 6px 0 0; font-size: 14px; color: var(--sub); }
 .cond__quote { margin: 10px 0 0; padding: 8px 12px; border-left: 3px solid var(--line-strong); background: var(--n-25); font-size: 13.5px; line-height: 1.6; color: var(--sub); }
 .cond__page { display: block; margin-top: 4px; font-size: 12.5px; color: var(--mute); }
+.cond__fix { margin: 10px 0 0; font-size: 13.5px; color: var(--chk); }
+.cond__fix a, .cond__fix button { display: inline-flex; align-items: center; gap: 2px; margin-left: 4px; font-weight: 700; color: var(--brand); }
+.cond__fix button { padding: 0; border: 0; background: none; font: inherit; font-weight: 700; cursor: pointer; }
+/* 확인 필요 조건에서 넘어온 추가 질문 잠깐 강조 */
+.qform .field { border-radius: 10px; transition: background-color .4s, box-shadow .4s; }
+.qform .field--focus { background: var(--brand-50); box-shadow: 0 0 0 8px var(--brand-50); }
 
 /* 내 판정 결과 */
 .vc__res { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; margin: 16px 24px 0; }
