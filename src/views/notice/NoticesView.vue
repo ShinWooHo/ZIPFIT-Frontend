@@ -27,7 +27,7 @@
         </select>
         <select v-model="region" class="select" aria-label="지역">
           <option value="">지역 전체</option>
-                    <option v-for="r in regionOptions" :key="r.region" :value="r.region">{{ r.region }} ({{ r.totalCount }})</option>
+          <option v-for="r in regionOptions" :key="r.region" :value="r.region">{{ r.region }} ({{ r.openCount }})</option>
         </select>
       </div>
 
@@ -150,7 +150,7 @@ watch(type, async (supplyType, _, onCleanup) => {
   try {
     const { data } = await getRegionCounts(supplyType)
     if (!current) return
-    regionOptions.value = Array.isArray(data) ? data : [] // 배열이 아니면 프록시가 빠져 화면 HTML이 온 것
+    regionOptions.value = Array.isArray(data) ? data.filter((r) => r.openCount > 0) : [] // 배열이 아니면 프록시가 빠져 화면 HTML이 온 것
     // 고른 지역이 이 유형에는 없으면 '지역 전체'로 되돌려요
     if (region.value && !regionOptions.value.some((r) => r.region === region.value)) region.value = ''
   } catch {
