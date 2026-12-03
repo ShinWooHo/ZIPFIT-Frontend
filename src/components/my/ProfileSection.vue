@@ -33,7 +33,7 @@
         </div>
       </div>
 
-      <div v-for="(f, i) in fields" :key="f.inputCode" class="ef">
+      <div v-for="(f, i) in fields" :id="`ef-${f.inputCode}`" :key="f.inputCode" class="ef">
         <div class="ef__top">
           <span class="ef__label"><i>{{ i + 1 }}</i>{{ f.label }}</span>
           <button v-if="guide(f).q" type="button" class="ef__q" :aria-expanded="openHelp === f.inputCode"
@@ -297,6 +297,23 @@ function cancelEdit() {
   scrollToTop()
 }
 
+// 공고 상세의 'my에서 입력하기'로 왔을 때: 수정 화면을 열고 그 항목으로 내려가 잠깐 강조해요
+// (my 화면이 다른 구역을 다 불러온 뒤에 불러요. MyView.vue의 onSectionLoaded)
+async function openField(inputCode) {
+  if (!fields.value.some((f) => f.inputCode === inputCode)) return // 모르는 항목이면 그냥 둬요
+  if (!editing.value) {
+    fill(saved.value)
+    editing.value = true
+  }
+  await nextTick() // 입력 칸이 그려진 다음에
+  const el = document.getElementById(`ef-${inputCode}`)
+  if (!el) return
+  el.scrollIntoView({ behavior: 'smooth', block: 'center' })
+  el.classList.add('ef--focus')
+  setTimeout(() => el.classList.remove('ef--focus'), 2500)
+}
+defineExpose({ openField }) // my 화면(MyView.vue)에서 부를 수 있게
+
 // 화면 모양이 바뀌면 이 구역 맨 위로
 async function scrollToTop() {
   await nextTick()
@@ -319,6 +336,9 @@ onMounted(load)
 </script>
 
 <style scoped>
+/* 공고 상세에서 넘어온 항목 잠깐 강조 */
+.ef{transition:background-color .4s}
+.ef--focus{background:var(--brand-50);box-shadow:inset 3px 0 0 var(--brand)}
 /* 금액 읽는 법 ('= 300만원') */
 .ef__read{margin:0;font-size:12.5px;font-weight:600;color:var(--brand-hover);font-variant-numeric:tabular-nums}
 .ef__one .ef__read{margin-top:6px}

@@ -23,7 +23,7 @@
           <AccountSection @loaded="onSectionLoaded" />
 
           <!-- 내 추가 정보: 항목·저장은 실제 API, 안내 문구·확인 사이트는 정적 (ProfileSection.vue) -->
-          <ProfileSection @loaded="onSectionLoaded" />
+          <ProfileSection ref="profileRef" @loaded="onSectionLoaded" />
 
           <!-- 새 공고 알림: 켜기·끄기는 실제 API, 관심 지역·유형은 정적 (AlarmSection.vue) -->
           <AlarmSection @loaded="onSectionLoaded" />
@@ -82,6 +82,8 @@ function go(id) {
 const LOADING_SECTIONS = 3 // AccountSection, ProfileSection, AlarmSection
 let loadedCount = 0
 let pendingGo = null
+let pendingField = null       // ?field=HOMELESS_HOUSEHOLD 처럼 추가 정보의 한 항목으로 바로 갈 때
+const profileRef = ref(null)  // ProfileSection의 openField를 부르려고
 
 onMounted(() => {
   const target = route.query.go
@@ -89,14 +91,20 @@ onMounted(() => {
     active.value = target // 메뉴 표시는 바로 바꾸고
     pendingGo = target    // 이동은 구역들을 다 불러온 뒤에
   }
+  if (typeof route.query.field === 'string') pendingField = route.query.field
 })
 
 async function onSectionLoaded() {
   loadedCount += 1
   if (loadedCount < LOADING_SECTIONS || !pendingGo) return
   await nextTick() // 불러온 내용이 화면에 그려진 다음에
-  go(pendingGo)
+  if (pendingField && pendingGo === 'me-profile') {
+    profileRef.value?.openField(pendingField) // 그 항목 수정 화면으로 바로 (구역 맨 위 대신)
+  } else {
+    go(pendingGo)
+  }
   pendingGo = null
+  pendingField = null
 }
 
 // 회원 탈퇴: 확인창 → DELETE /users/me → 로그인 상태 지우고 홈으로
