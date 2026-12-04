@@ -32,6 +32,13 @@
           <option value="">지역 전체</option>
           <option v-for="r in regionOptions" :key="r.region" :value="r.region">{{ r.region }} ({{ r.openCount }})</option>
         </select>
+        <!-- 내 판정으로 모아 보기 (판정을 다 불러온 뒤에만). 개수는 지금 고른 유형 · 지역 안의 공고 수 -->
+        <div v-if="judgmentState === 'done'" class="tabs" role="group" aria-label="내 판정으로 모아 보기">
+          <button v-for="t in VERDICT_TABS" :key="t.key" type="button" class="tabs__b" :class="{ 'is-on': verdict === t.key }"
+                  :aria-pressed="verdict === t.key" @click="verdict = t.key">
+            {{ t.label }} <small v-if="searchReady">{{ verdictCounts[t.key] }}</small>
+          </button>
+        </div>
       </div>
 
       <!-- 불러오기 실패 / 불러오는 중 / 결과 없음 / 목록 -->
@@ -68,11 +75,11 @@
           <AppIcon name="chevron-right" />
         </RouterLink>
       </div>
-      <!-- 검색 중에는 모든 쪽에서 찾은 결과를 한 번에 보여 줘서 쪽 버튼 대신 건수를 보여 줘요 -->
-      <div v-if="searching && !shownLoading && list.length" class="nlist__foot">
+      <!-- 검색 · 판정 모아 보기 중에는 모든 쪽에서 고른 결과를 한 번에 보여 줘서 쪽 버튼 대신 건수를 보여 줘요 -->
+      <div v-if="filtering && !shownLoading && list.length" class="nlist__foot">
         <span>전체 공고에서 {{ list.length }}건 찾았어요</span>
       </div>
-      <div v-else-if="!searching && totalPages > 1" class="nlist__foot" aria-label="공고 목록 페이지">
+      <div v-else-if="!filtering && totalPages > 1" class="nlist__foot" aria-label="공고 목록 페이지">
         <button class="btn btn--soft btn--sm" type="button" :disabled="!loaded || page <= 1" @click="page--">이전</button>
         <span>{{ page }} / {{ totalPages }}</span>
         <button class="btn btn--soft btn--sm" type="button" :disabled="!loaded || page >= totalPages" @click="page++">다음</button>
@@ -119,18 +126,37 @@ const allNotices = ref([]) // 검색할 때 쓰는 지금 필터의 전체 공�
 const allKey = ref('')     // allNotices를 받은 필터 (유형|지역). 필터가 바뀌면 다시 받아요
 const searchError = ref('')
 const searching = computed(() => q.value.length > 0)
+
+// 내 판정으로 모아 보기: '' 전체 / ELIGIBLE 신청 가능 / NEEDS_REVIEW 확인 필요 / INELIGIBLE 신청 불가
+const VERDICT_TABS = [{ key: '', label: '전체' }, ...Object.entries(JUDGMENT_STATUS).map(([key, v]) => ({ key, label: v.label }))]
+const verdict = ref('')
+// 검색어가 있거나 판정 탭을 고르면 모든 쪽에서 골라요 (2쪽에 있는 공고도 빠지지 않게)
+const filtering = computed(() => searching.value || verdict.value !== '')
+// 모든 쪽 공고가 필요한 때: 검색 · 모아 보기 중이거나, 판정이 있어서 탭 옆 개수를 보여 줄 때
+const needAll = computed(() => searching.value || judgmentState.value === 'done')
 const filterKey = computed(() => `${type.value}|${region.value}`)
 const searchReady = computed(() => allKey.value === filterKey.value)
 
 // 화면에 보여 줄 상태: 검색 중이면 전체 공고 기준, 아니면 지금 쪽 기준
-const shownError = computed(() => (searching.value ? searchError.value : loadError.value))
-const shownLoading = computed(() => (searching.value ? !searchReady.value : !loaded.value))
+const shownError = computed(() => (filtering.value ? searchError.value : loadError.value))
+const shownLoading = computed(() => (filtering.value ? !searchReady.value : !loaded.value))
 
 const list = computed(() => {
-  if (!searching.value) return notices.value
+  if (!filtering.value) return notices.value
   if (!searchReady.value) return []
   const word = q.value.toLowerCase()
-  return allNotices.value.filter((notice) => notice.title.toLowerCase().includes(word))
+  return allNotices.value.filter((notice) => notice.title.toLowerCase().includes(word)
+    && (!verdict.value || judgments.value[notice.noticeId] === verdict.value))
+})
+
+// 탭 옆 개수: 지금 고른 유형 · 지역의 모든 공고 중 판정별 수 (검색어와는 상관없이)
+const verdictCounts = computed(() => {
+  const counts = { '': allNotices.value.length, ELIGIBLE: 0, NEEDS_REVIEW: 0, INELIGIBLE: 0 }
+  for (const notice of allNotices.value) {
+    const status = judgments.value[notice.noticeId]
+    if (status in counts) counts[status]++
+  }
+  return counts
 })
 
 // 날짜는 'YYYY-MM-DD'까지만 써요 (마감 배지 · 기간 표시)
@@ -144,6 +170,7 @@ function resetFilters() {
   q.value = ''
   type.value = ''
   region.value = ''
+  verdict.value = ''
 }
 
 // 지역 목록 (API 10): 공급 유형을 바꾸면 그 유형에 있는 지역과 공고 수로 다시 받아요
@@ -180,9 +207,9 @@ watch([type, region, page], async ([supplyType, selectedRegion, currentPage], _,
   }
 }, { immediate: true })
 
-// 검색어가 생기면(또는 검색 중에 필터를 바꾸면) 지금 필터의 모든 쪽을 한 번 받아 둬요
-// 한 번 받은 뒤에는 글자를 더 쳐도 다시 부르지 않아요. 공고 목록 API는 한 번에 50개까지 줘요
-watch([searching, filterKey], async ([on, key], _, onCleanup) => {
+// 검색어가 생기거나 판정을 다 불러오면(또는 그 상태에서 필터를 바꾸면) 지금 필터의 모든 쪽을 한 번 받아 둬요
+// 한 번 받은 뒤에는 글자를 더 치거나 탭을 바꿔도 다시 부르지 않아요. 공고 목록 API는 한 번에 50개까지 줘요
+watch([needAll, filterKey], async ([on, key], _, onCleanup) => {
   if (!on || allKey.value === key) return
   let current = true
   onCleanup(() => { current = false })
