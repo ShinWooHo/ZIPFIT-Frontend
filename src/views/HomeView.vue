@@ -3,9 +3,9 @@
   <section class="hero">
     <div class="container hero__in">
       <div>
-        <h1 v-reveal>공고는 길어도,<br /><em>판정은 한 장.</em></h1>
+        <h1 v-reveal>LH·SH 임대 공고,<br /><em>신청할 수 있는지 확인하세요</em></h1>
         <p class="hero__lead" v-reveal="0.08">
-          청년·신혼부부가 LH·SH 임대 공고에 <b>신청할 수 있는지</b>, 공고문 <b>원문 근거</b>와 함께 알려 드려요.
+          내 정보를 공고문 조건과 비교해 <b>충족 · 불충족 · 확인 필요</b>로 보여 드려요. 조건마다 공고문 <b>원문과 쪽수</b>를 함께 붙여요.
         </p>
         <div class="hero__cta" v-reveal="0.16">
           <RouterLink class="btn btn--primary btn--lg" :to="cta.to">{{ cta.label }}<AppIcon name="arrow-right" /></RouterLink>
@@ -21,7 +21,7 @@
         <article class="hv__card">
           <div class="hv__top">
             <div class="hv__tags"><span class="tag tag--type">행복주택</span><span class="tag tag--line">예비신혼</span></div>
-            <span class="tag tag--brand">예시</span>
+            <span class="tag tag--brand">판정 화면 예시</span>
           </div>
           <h3>2026년 2차 서울 행복주택 입주자 모집</h3>
           <p class="hv__org">LH 서울지역본부 · <span class="num">412호</span></p>
@@ -100,7 +100,7 @@ const STEPS = [
 
 // 첫 버튼: 비회원 → 회원가입, 추가 정보 없음 → my, 다 있음 → 공고(내 판정 결과)
 const cta = computed(() => {
-  if (!auth.isLoggedIn) return { to: '/signup', label: '무료로 시작하기' }
+  if (!auth.isLoggedIn) return { to: '/signup', label: '회원가입하고 판정 받기' }
   if (!hasProfile.value) return { to: '/my?go=me-profile', label: 'my에서 추가 정보 입력하기' }
   return { to: '/notices', label: '내 판정 결과 보기' }
 })
