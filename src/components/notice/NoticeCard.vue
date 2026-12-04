@@ -6,6 +6,10 @@
     </div>
     <h3 class="ncard__title">{{ notice.title }}</h3>
     <p class="ncard__org">{{ notice.region }}</p>
+    <!-- 추천 이유 (홈 '나에게 맞는 공고'에서만 넘겨요) -->
+    <div v-if="reasons.length" class="ncard__why">
+      <span v-for="w in reasons" :key="w.text" class="badge" :class="w.badge">{{ w.text }}</span>
+    </div>
     <div class="ncard__bot">
       <span class="ncard__period"><AppIcon name="calendar" />{{ notice.applyStartDate && notice.applyEndDate ? period(notice.applyStartDate, notice.applyEndDate) : '일정 미정' }}</span>
       <span>{{ notice.status }}</span>
@@ -21,6 +25,7 @@ import { period } from '../../utils/format'
 
 defineProps({
   notice: { type: Object, required: true },
+  reasons: { type: Array, default: () => [] }, // [{ text, badge }] 추천 이유 배지
 })
 
 </script>
@@ -34,5 +39,6 @@ defineProps({
 .ncard__org{margin-top:6px;font-size:13.5px;color:var(--mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ncard__bot{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:16px;padding-top:14px;border-top:1px solid var(--line-2);font-size:13.5px;color:var(--sub)}
 .ncard__bot .ic{font-size:15px;color:var(--faint)}
+.ncard__why{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
 .ncard__period{display:flex;align-items:center;gap:6px;font-variant-numeric:tabular-nums}
 </style>

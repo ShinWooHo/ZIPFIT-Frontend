@@ -19,6 +19,9 @@
         <RouterLink class="btn btn--primary btn--sm callout__act" to="/my?go=me-profile">my에서 입력하기</RouterLink>
       </div>
 
+      <!-- 추천 TOP 3: 판정을 다 불러온 뒤에만 보여 줘요 (추가 정보가 없으면 전부 '확인 필요'라 추천할 게 없어요) -->
+      <NoticeRecommend v-if="hasProfile && judgmentState === 'done'" :judgments="judgments" />
+
       <!-- 필터 (지역은 시·도까지만: 공고의 지역이 시·도 단위라서) -->
       <div class="toolbar">
         <select v-model="type" class="select" aria-label="공급 유형">
@@ -83,6 +86,7 @@ import { computed, onMounted, ref, watch } from 'vue'
 import AppIcon from '../../components/common/AppIcon.vue'
 import DdayBadge from '../../components/notice/DdayBadge.vue'
 import NoticeTags from '../../components/notice/NoticeTags.vue'
+import NoticeRecommend from '../../components/notice/NoticeRecommend.vue'
 import { getNotices, getRegionCounts } from '../../api/notice'
 import { getProfile } from '../../api/profile'
 import { getJudgments } from '../../api/judgment'
