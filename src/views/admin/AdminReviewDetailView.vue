@@ -26,7 +26,7 @@
               <p class="dh__org">
                 {{ notice.source }}
                 <template v-if="notice.noticeNo"> · 공고번호 <span class="num">{{ notice.noticeNo }}</span></template>
-                <template v-else> · {{ notice.source === 'SH' ? '관리자가 등록한 공고' : '자동 수집한 공고' }}</template>
+                <template v-else> · {{ notice.source === 'SH' ? 'SH 게시판에서 받은 공고' : '자동 수집한 공고' }}</template>
                 <template v-if="notice.originalNoticeId">
                   · 원 공고 <RouterLink class="link" :to="`/admin/reviews/${notice.originalNoticeId}`">{{ notice.originalNoticeNo }}</RouterLink>
                 </template>
@@ -97,6 +97,48 @@
                     <td>{{ row.label }}</td>
                     <td><s v-if="row.changed">{{ row.before }}</s><template v-else>{{ row.before }}</template></td>
                     <td><b v-if="row.changed">{{ row.after }}</b><template v-else>{{ row.after }} <span class="mute">(같음)</span></template></td>
+                  </tr>
+                </tbody>
+              </table>
+            </section>
+
+            <!-- SH만: 승인하면 공고에 저장될 접수 일정 · 공급정보 초안 (AI가 공고문에서 뽑은 값) -->
+            <section v-if="notice.source === 'SH' && notice.shDraft" class="card">
+              <div class="card__head">
+                <div>
+                  <h2 class="card__title">접수 일정 · 공급정보 (초안)</h2>
+                  <p class="card__desc">승인하면 이 내용이 공고의 접수 기간과 공급정보로 저장돼요. 원문과 맞는지 확인해 주세요</p>
+                </div>
+              </div>
+              <ol class="rules">
+                <li v-for="(s, i) in notice.shDraft.schedules" :key="'s' + i" class="rule">
+                  <div class="rule__top">
+                    <span class="cond__label"><span class="cond__n">{{ i + 1 }}</span>접수 기간</span>
+                  </div>
+                  <p class="rule__val num">{{ draftAt(s.start) }} ~ {{ draftAt(s.end) }}</p>
+                  <blockquote v-if="s.quote" class="quote">
+                    <p>“{{ s.quote }}”</p>
+                    <cite><AppIcon name="file" /><template v-if="s.quotePage">공고문 {{ s.quotePage }}쪽</template><template v-else>쪽수 없음</template></cite>
+                  </blockquote>
+                  <div v-if="s.quotePage && hasPdf" class="rule__act">
+                    <button type="button" class="btn btn--ghost btn--sm" @click="showDraftPage(s.quotePage)"><AppIcon name="eye" />{{ s.quotePage }}쪽 보기</button>
+                  </div>
+                </li>
+                <li v-if="!notice.shDraft.schedules.length" class="rule is-warn">
+                  <p class="rule__issue"><AppIcon name="alert" /><span>접수 기간을 찾지 못했어요. 승인해도 접수 기간은 비어 있어요</span></p>
+                </li>
+              </ol>
+              <table v-if="notice.shDraft.supplies.length" class="difft">
+                <thead><tr><th>단지 · 소재지</th><th>주택형</th><th>호수</th><th>근거</th></tr></thead>
+                <tbody>
+                  <tr v-for="(u, i) in notice.shDraft.supplies" :key="'u' + i">
+                    <td>{{ u.complexName || '단지명 없음' }}<br><span class="mute">{{ u.location || '소재지 없음' }}</span></td>
+                    <td>{{ u.houseType || '-' }}</td>
+                    <td class="num">{{ u.supplyCount ?? '모름' }}</td>
+                    <td>
+                      <button v-if="u.quotePage && hasPdf" type="button" class="btn btn--ghost btn--sm" @click="showDraftPage(u.quotePage)">{{ u.quotePage }}쪽</button>
+                      <template v-else>{{ u.quotePage ? u.quotePage + '쪽' : '-' }}</template>
+                    </td>
                   </tr>
                 </tbody>
               </table>
@@ -285,6 +327,20 @@ function showPage(r) {
   }
 }
 
+// SH 초안의 날짜 글자(2026-12-14T10:00 · 2026-12-14)를 화면용으로
+function draftAt(v) {
+  return v ? v.replace('T', ' ').replaceAll('-', '.') : '없음'
+}
+
+// SH 초안의 'N쪽 보기': 그 쪽으로 넘겨요 (색칠할 조건은 없어요)
+function showDraftPage(p) {
+  page.value = p
+  focusId.value = null
+  if (window.matchMedia('(max-width:1100px)').matches) {
+    document.getElementById('pdfv')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }
+}
+
 async function onSaved(rule) {
   editing.value = null
   if (rule.quotePage) {
@@ -301,7 +357,9 @@ async function onSaved(rule) {
 function approve() {
   ui.openModal({
     title: '이 공고를 승인할까요?',
-    body: '승인하면 이 조건들이 사용자 판정에 바로 쓰여요. 승인한 기록은 수정 이력에 남아요.',
+    body: notice.value.source === 'SH'
+      ? '승인하면 이 조건들이 사용자 판정에 쓰이고, 접수 일정 · 공급정보 초안이 공고에 저장돼 사이트에 공개돼요. 승인한 기록은 수정 이력에 남아요.'
+      : '승인하면 이 조건들이 사용자 판정에 바로 쓰여요. 승인한 기록은 수정 이력에 남아요.',
     ok: '승인하기',
     onOk: async () => {
       busy.value = true

@@ -111,6 +111,7 @@ export async function getReview(noticeId) {
     fileName: null, pageCount: 0, // 공고문 PDF를 화면에 보여 주는 API는 아직 없어요
     runs: [...data.extractionRuns].reverse().map(toRun), // 백엔드는 최신순 → 화면은 시간순
     rules: data.rules.map(toRule),
+    shDraft: toShDraft(data.shDetailsDraft), // SH만: 승인하면 저장될 접수 일정 · 공급정보 초안
   }
   await addNoticeInfo(notice)
   return { data: notice }
@@ -148,6 +149,26 @@ export async function getNoticePdf(noticeId) {
   return new Blob([data], { type: 'application/pdf' })
 }
 
+// SH 접수 일정 · 공급정보 초안 (백엔드 shDetailsDraft, JSON 글자). 없거나 읽을 수 없으면 null
+// 호수를 모르면 백엔드가 -1을 줘서 null로 바꿔요
+function toShDraft(json) {
+  if (!json) return null
+  let d
+  try {
+    d = JSON.parse(json)
+  } catch {
+    return null
+  }
+  return {
+    schedules: (d.schedules ?? []).map((s) => ({
+      start: s.start || null, end: s.end || null, quote: s.quote || '', quotePage: s.quotePage || null,
+    })),
+    supplies: (d.supplies ?? []).map((s) => ({
+      complexName: s.complexName || '', location: s.location || '', houseType: s.houseType || '',
+      supplyCount: s.supplyCount >= 0 ? s.supplyCount : null, quote: s.quote || '', quotePage: s.quotePage || null,
+    })),
+  }
+}
 
 // 수정 전·후 값(JSON 글자)을 객체로. 승인 기록은 'REVIEW_REQUIRED' 같은 글자라 null이 돼요
 function parseRule(json) {
