@@ -38,7 +38,25 @@
     </div>
   </section>
 
-  <section v-if="notices.length" class="sec sec--first">
+  <!-- 추천: 로그인 + 추가 정보 있음 + 신청 가능한 공고가 있을 때만 (고르는 기준은 useRecommend.js) -->
+  <section v-if="loaded && top.length" class="sec sec--first">
+    <div class="container">
+      <div class="sec__head" v-reveal>
+        <div>
+          <h2 class="sec__title">나에게 맞는 공고</h2>
+          <p class="sec__desc">신청 가능한 공고 중 내 순위가 높은 순, 같으면 마감이 가까운 순으로 골랐어요</p>
+        </div>
+        <RouterLink class="more" to="/notices">전체 보기<AppIcon name="arrow-right" /></RouterLink>
+      </div>
+      <!-- 마감 날짜는 카드에 이미 있어서, 이유 배지는 조건 충족 · 순위만 보여 줘요 -->
+      <div class="ncards">
+        <NoticeCard v-for="(r, i) in top" :key="r.notice.noticeId" :notice="r.notice"
+          :reasons="r.reasons.filter((w) => w.kind !== 'date')" v-reveal="(i % 3) * 0.1" />
+      </div>
+    </div>
+  </section>
+
+  <section v-if="loaded && recent.length" class="sec" :class="top.length ? 'sec--next' : 'sec--first'">
     <div class="container">
       <div class="sec__head" v-reveal>
         <div>
@@ -48,7 +66,7 @@
       </div>
       <!-- 같은 줄의 카드는 0.1초씩 늦게 올라와요 -->
       <div class="ncards">
-        <NoticeCard v-for="(n, i) in notices" :key="n.noticeId" :notice="n" v-reveal="(i % 3) * 0.1" />
+        <NoticeCard v-for="(n, i) in recent" :key="n.noticeId" :notice="n" v-reveal="(i % 3) * 0.1" />
       </div>
     </div>
   </section>
@@ -76,12 +94,23 @@ import { computed, onMounted, ref } from 'vue'
 import { useAuthStore } from '../stores/auth'
 import { getNotices } from '../api/notice'
 import { getProfile } from '../api/profile'
+import { getJudgments } from '../api/judgment'
+import { readRecommendInput, useRecommend } from '../composables/useRecommend'
 import AppIcon from '../components/common/AppIcon.vue'
 import NoticeCard from '../components/notice/NoticeCard.vue'
 
 const auth = useAuthStore()
 const notices = ref([])
 const hasProfile = ref(false) // 추가 정보를 저장했는지 (실제 API로 확인)
+const loaded = ref(false)     // 추천까지 다 고른 뒤에 공고 구역을 보여 줘요 (최근 공고가 6개 → 3개로 바뀌며 화면이 튀지 않게)
+const { top, loadCandidates, applyRanks } = useRecommend()
+
+// 최근 공고: 추천이 있으면 추천에 나온 공고는 빼고 3개, 없으면 6개
+const recent = computed(() => {
+  const picked = new Set(top.value.map((r) => r.notice.noticeId))
+  const rest = notices.value.filter((n) => !picked.has(n.noticeId))
+  return picked.size ? rest.slice(0, 3) : rest
+})
 
 // 첫 소개 아래 세 가지
 const POINTS = [
@@ -107,6 +136,18 @@ const cta = computed(() => {
 // 판정까지 볼 수 있는 회원에게는 두 번째 버튼을 안 보여 줘요
 const showBrowse = computed(() => !(auth.isLoggedIn && hasProfile.value))
 
+// 추천 고르기: 전체 공고 판정(API 15)을 불러서 신청 가능한 공고로 줄을 세워요. 실패하면 추천 없이 최근 공고만 보여 줘요
+async function loadRecommend() {
+  try {
+    const { data } = await getJudgments()
+    if (!Array.isArray(data)) return // 배열이 아니면 백엔드가 아닌 곳의 응답이에요
+    await loadCandidates(Object.fromEntries(data.map((j) => [j.noticeId, j.status])))
+    await applyRanks(readRecommendInput()) // 공고 목록에서 넣은 거주지 · 청약 횟수가 있으면 같이 써요
+  } catch {
+    // 추천은 없어도 홈은 보여 줘요
+  }
+}
+
 onMounted(async () => {
   if (auth.isLoggedIn) {
     const result = await getNotices({ size: 6 }).catch(() => null)
@@ -121,7 +162,9 @@ onMounted(async () => {
     } catch {
       hasProfile.value = false
     }
+    if (hasProfile.value) await loadRecommend() // 추가 정보가 없으면 판정이 전부 '확인 필요'라 추천할 게 없어요
   }
+  loaded.value = true
 })
 </script>
 
@@ -165,6 +208,7 @@ onMounted(async () => {
 .sec--white{border-top:1px solid var(--line);border-bottom:1px solid var(--line);background:#fff}
 .sec--white:last-child{border-bottom:0}
 .sec--first{padding-top:64px}
+.sec--next{padding-top:0} /* 추천 바로 아래 최근 공고: 위 구역과 간격이 두 배로 벌어지지 않게 */
 .sec__head{display:flex;align-items:flex-end;justify-content:space-between;gap:24px;margin-bottom:28px}
 .sec__head--center{flex-direction:column;align-items:center;text-align:center;margin-bottom:40px}
 .sec__title{font-size:28px;font-weight:800;line-height:1.3;letter-spacing:-.025em;color:var(--ink)}
