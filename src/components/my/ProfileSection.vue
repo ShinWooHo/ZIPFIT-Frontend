@@ -263,6 +263,26 @@ function toPayload() {
   }
 }
 
+// 본인 값과 세대 값이 서로 맞는지 (서버도 같은 검사를 해요. 여기서는 저장 버튼을 누르자마자 이유를 알려 주려고)
+function mismatchReason(p) {
+  const single = p.householdSize === 1
+  // 세대 합산은 본인 몫이 들어가서 본인보다 작을 수 없고, 1인 가구면 본인과 같아야 해요 ('모름'=null은 비교 안 해요)
+  const bad = (self, fam) => self != null && fam != null && (single ? fam !== self : fam < self)
+  if (bad(p.totalAssetsSelf, p.totalAssetsHousehold)) {
+    return '세대 합산 총자산은 본인보다 작을 수 없고, 1인 가구면 본인과 같아야 해요.'
+  }
+  if (bad(p.carValueSelf, p.carValueHousehold)) {
+    return '세대 합산 자동차 가액은 본인보다 작을 수 없고, 1인 가구면 본인과 같아야 해요.'
+  }
+  // 가구원 무주택은 '본인 포함 모두 무주택'이라, 본인이 집이 있으면 '예'가 될 수 없어요
+  const hs = p.homelessSelf
+  const hh = p.homelessHousehold
+  if (hh !== 'UNKNOWN' && ((hs === 'FALSE' && hh === 'TRUE') || (single && hs !== hh))) {
+    return "가구원 무주택 여부를 확인해 주세요. 본인이 집이 있으면 '예'를 고를 수 없고, 1인 가구면 본인 답과 같아야 해요."
+  }
+  return ''
+}
+
 // 저장하기: 빈 항목이 있으면 알려 주고 멈춰요 → PUT /users/me/profile
 async function save() {
   const miss = fields.value.filter((f) => !isFilled(f))
@@ -271,6 +291,11 @@ async function save() {
     return
   }
   const payload = toPayload()
+  const reason = mismatchReason(payload)
+  if (reason) {
+    ui.toast(reason, 'error')
+    return
+  }
   saving.value = true
   try {
     await saveProfile(payload)
