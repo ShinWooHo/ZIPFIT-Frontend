@@ -1,5 +1,4 @@
 import client from './client'
-import { MOCK_ADMIN_STATS } from '../mocks/admin'
 import { FIELD_LABEL, RUN_STAGE, criterionOf, modelName, ruleText } from '../constants/admin'
 
 // 관리자 화면 API
@@ -213,10 +212,6 @@ export async function getReviewLogs() {
   return { data: data.map(toLog) }
 }
 
-// 대시보드 숫자. 명세에 없어요 (docs/07 관리자 목업 1 · 2번) — 예시
-export async function getAdminStats() {
-  return { data: structuredClone(MOCK_ADMIN_STATS) }
-}
 
 // 다시 추출. 명세에 없어요 (docs/07 관리자 목업 8번)
 export async function retryExtraction() {

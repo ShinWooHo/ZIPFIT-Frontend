@@ -22,17 +22,17 @@
     </section>
 
     <template v-else>
-      <!-- 숫자 칸 3개 ('추출 대기'는 11-26 결정으로 없앴어요. 추출 실패도 확인 필요에 들어가요) -->
+      <!-- 숫자 칸 3개: 모두 실제 API 값 (22 검수 목록 · 46 SH 등록 목록 · 26 수정 이력) -->
       <div class="kpis">
         <RouterLink class="kpi" :class="{ 'kpi--warn': reviews.length }" to="/admin/reviews">
           <span class="kpi__label"><AppIcon name="alert" />확인 필요 공고</span>
           <span class="kpi__value num">{{ reviews.length }}<small>건</small></span>
           <span class="kpi__sub">{{ reviewSub }}</span>
         </RouterLink>
-        <RouterLink class="kpi" :to="{ path: '/admin/reviews', query: { tab: 'APPROVED' } }">
-          <span class="kpi__label"><AppIcon name="shield" />승인된 공고</span>
-          <span class="kpi__value num">{{ approved.length }}<small>건</small></span>
-          <span class="kpi__sub">자동 승인 {{ autoCount }} · 관리자 승인 {{ approved.length - autoCount }}</span>
+        <RouterLink class="kpi" to="/admin/sh-notices">
+          <span class="kpi__label"><AppIcon name="shield" />SH 공고</span>
+          <span class="kpi__value num">{{ shNotices.length }}<small>건</small></span>
+          <span class="kpi__sub">공개 {{ shCount('APPROVED') }} · 검수 필요 {{ shCount('REVIEW_REQUIRED') }} · AI 추출 중 {{ shCount('PENDING') }}</span>
         </RouterLink>
         <RouterLink class="kpi" to="/admin/logs">
           <span class="kpi__label"><AppIcon name="history" />이번 주 수정 · 승인</span>
@@ -72,72 +72,22 @@
           <div v-else class="empty"><AppIcon name="check" /><b>확인할 공고가 없어요</b>새 공고는 검증을 통과하면 바로 승인돼요.</div>
         </section>
 
-        <!-- 추출 결과: 최근 7일 추출을 통과 / 확인 필요로 나눈 막대 -->
+        <!-- 공고 현황: 10번 지역별 공고 수를 더한 값 (공고 목록과 같은 기준) -->
         <section class="card">
           <div class="card__head">
-            <div><h2 class="card__title">추출 결과</h2><p class="card__desc">최근 7일 · 추출한 공고 {{ exTotal }}건</p></div>
+            <div><h2 class="card__title">공고 현황</h2><p class="card__desc">공고 목록과 같은 기준이에요</p></div>
+            <RouterLink class="more" to="/notices">공고 목록<AppIcon name="chevron-right" /></RouterLink>
           </div>
           <div class="card__body">
-            <div class="sbar" role="group" aria-label="최근 7일 추출 결과">
-              <span v-if="exPass" class="sbar__p sbar__p--ok" :style="{ flex: exPass }" tabindex="0"
-                    :aria-label="`검증 통과 ${exPass}건, ${pct(exPass)}%`" :data-tip="`검증 통과 ${exPass}건 · ${pct(exPass)}%`">
-                {{ pct(exPass) >= 12 ? pct(exPass) + '%' : '' }}
-              </span>
-              <span v-if="stats.extraction.review" class="sbar__p sbar__p--chk" :style="{ flex: stats.extraction.review }" tabindex="0"
-                    :aria-label="`확인 필요 ${stats.extraction.review}건, ${pct(stats.extraction.review)}%`"
-                    :data-tip="`확인 필요 ${stats.extraction.review}건 · ${pct(stats.extraction.review)}%`">
-                {{ pct(stats.extraction.review) >= 12 ? pct(stats.extraction.review) + '%' : '' }}
-              </span>
-            </div>
-            <ul class="legend">
-              <li><i class="legend__sw legend__sw--ok"></i>검증 통과 (자동 승인)</li>
-              <li><i class="legend__sw legend__sw--chk"></i>확인 필요 (관리자 검수)</li>
-            </ul>
-            <table class="atable atable--mini">
-              <tbody>
-                <tr><td>1차 추출(Haiku)에서 통과</td><td class="num">{{ stats.extraction.first }}건</td></tr>
-                <tr><td>재추출(Sonnet)에서 통과</td><td class="num">{{ stats.extraction.second }}건</td></tr>
-                <tr><td>재추출해도 실패 → 확인 필요</td><td class="num">{{ stats.extraction.review }}건</td></tr>
-              </tbody>
-            </table>
+            <dl class="kv kv--2">
+              <div><dt>목록에 나오는 공고</dt><dd class="num">{{ openTotal }}건<small>접수 중 · 접수 예정</small></dd></div>
+              <div><dt>마감 포함 전체</dt><dd class="num">{{ allTotal }}건</dd></div>
+            </dl>
+            <p v-if="topRegions.length" class="field__hint" style="margin-top:12px">
+              공고 많은 지역: <template v-for="(r, i) in topRegions" :key="r.region">{{ i ? ' · ' : '' }}{{ r.region }} {{ r.openCount }}건</template>
+            </p>
+            <p class="field__hint" style="margin-top:6px">지역이 비어 있는 SH 공고는 이 숫자에 들어가지 않아요.</p>
           </div>
-        </section>
-
-        <!-- 오늘 실행한 배치 -->
-        <section class="card">
-          <div class="card__head">
-            <div><h2 class="card__title">수집 · 추출 실행</h2><p class="card__desc">오늘 실행한 자동 작업(배치)이에요</p></div>
-          </div>
-          <ul class="blist">
-            <li v-for="b in stats.batches" :key="b.name">
-              <span class="bdot" :class="`bdot--${b.status}`"><AppIcon :name="b.status === 'ok' ? 'check' : 'alert'" /></span>
-              <div class="blist__main">
-                <div class="blist__top"><b>{{ b.name }}</b><span class="num mute">{{ fmtAt(b.at) }}</span></div>
-                <p>{{ b.summary }}</p>
-                <p v-if="b.note" class="blist__note" :class="{ 'is-warn': b.status !== 'ok' }">{{ b.note }}</p>
-              </div>
-              <span class="res" :class="b.status === 'ok' ? 'res--met' : 'res--check'">{{ b.status === 'ok' ? '완료' : '일부 실패' }}</span>
-            </li>
-          </ul>
-        </section>
-
-        <!-- AI 사용량 -->
-        <section class="card card--clip">
-          <div class="card__head">
-            <div><h2 class="card__title">AI 사용량</h2><p class="card__desc">{{ monthText }} · 조건 추출에 쓴 토큰</p></div>
-          </div>
-          <table class="atable">
-            <thead><tr><th>모델</th><th class="r">실행</th><th class="r">입력 토큰</th><th class="r">출력 토큰</th></tr></thead>
-            <tbody>
-              <tr v-for="u in stats.aiUsage" :key="u.model">
-                <td><b>{{ u.model }}</b><br><span class="mute">{{ u.stage }}</span></td>
-                <td class="num r">{{ u.runs }}회</td>
-                <td class="num r">{{ u.inputTokens.toLocaleString('ko-KR') }}</td>
-                <td class="num r">{{ u.outputTokens.toLocaleString('ko-KR') }}</td>
-              </tr>
-            </tbody>
-          </table>
-          <p class="card__note">공고마다 한 번 뽑아서 저장해요. 재추출은 검증에 실패한 공고만 해요.</p>
         </section>
 
         <!-- 최근 수정 이력 4줄 -->
@@ -154,22 +104,6 @@
             <li v-if="!logs.length">아직 기록이 없어요</li>
           </ul>
         </section>
-
-        <!-- 회원 수 (개인정보 값은 보여 주지 않아요) -->
-        <section class="card">
-          <div class="card__head">
-            <div><h2 class="card__title">회원 · 이용</h2><p class="card__desc">{{ todayText }} 기준</p></div>
-          </div>
-          <div class="card__body">
-            <dl class="kv kv--2">
-              <div><dt>전체 회원</dt><dd class="num">{{ stats.members.total }}명</dd></div>
-              <div><dt>추가 정보 입력</dt><dd class="num">{{ stats.members.profile }}명<small>전체의 {{ profilePct }}%</small></dd></div>
-              <div><dt>새 공고 알림 받기</dt><dd class="num">{{ stats.members.alarm }}명</dd></div>
-              <div><dt>챗봇 이용 동의</dt><dd class="num">{{ stats.members.chatConsent }}명</dd></div>
-            </dl>
-            <p class="field__hint" style="margin-top:12px">회원의 소득 · 자산 같은 개인정보는 관리자 화면에 보여 주지 않아요.</p>
-          </div>
-        </section>
       </div>
     </template>
   </div>
@@ -178,27 +112,46 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
 import AppIcon from '../../components/common/AppIcon.vue'
-import { getReviews, getReviewLogs, getAdminStats } from '../../api/admin'
+import { getReviews, getReviewLogs } from '../../api/admin'
+import { listShNotices } from '../../api/shNotice'
+import { getRegionCounts } from '../../api/notice'
 import { byApplyStart, fmtAt, startBadge, withinDays } from '../../constants/admin'
 import { daysLeft, monthDay } from '../../utils/format'
 
-const reviews = ref([])   // 확인 필요 공고 (접수 시작이 가까운 순)
-const approved = ref([])  // 승인된 공고
-const logs = ref([])      // 수정 이력 (새 기록이 위)
-const stats = ref(null)   // 대시보드 숫자 (명세에 API가 없어요)
+// 실제 API로 받는 값만 써요. 추출 통계 · 배치 실행 · AI 사용량 · 회원 수는 API가 없어서 화면에서 뺐어요
+const reviews = ref([])    // 확인 필요 공고 (접수 시작이 가까운 순)
+const logs = ref([])       // 수정 이력 (새 기록이 위)
+const shNotices = ref([])  // 등록된 SH 공고 (46번, 공고마다 추출 · 검수 상태가 같이 와요)
+const regions = ref([])    // 지역별 공고 수 (10번)
 const loading = ref(true)
 const error = ref('')
+
+// 46번은 한 쪽에 10건씩 줘요. 끝까지 넘겨서 모으고, PDF가 여러 개인 공고는 같은 공고가 여러 줄로 와서 공고 번호로 하나만 남겨요
+async function loadShNotices() {
+  const items = []
+  for (let page = 0; page < 20; page++) {
+    const res = await listShNotices(page)
+    items.push(...res.data.items)
+    if (!res.data.hasNext) break
+  }
+  return [...new Map(items.map((n) => [n.noticeId, n])).values()]
+}
 
 // 4가지를 한 번에 불러와요. 하나라도 실패하면 '다시 시도'
 async function load() {
   loading.value = true
   error.value = ''
   try {
-    const [r, a, l, s] = await Promise.all([getReviews('REVIEW_REQUIRED', { withCounts: true }), getReviews('APPROVED'), getReviewLogs(), getAdminStats()])
+    const [r, l, sh, rc] = await Promise.all([
+      getReviews('REVIEW_REQUIRED', { withCounts: true }),
+      getReviewLogs(),
+      loadShNotices(),
+      getRegionCounts(),
+    ])
     reviews.value = r.data.sort(byApplyStart)
-    approved.value = a.data
     logs.value = l.data
-    stats.value = s.data
+    shNotices.value = sh
+    regions.value = rc.data
   } catch (e) {
     error.value = e.message || '잠시 후 다시 시도해 주세요.'
   } finally {
@@ -209,7 +162,6 @@ onMounted(load)
 
 const now = new Date()
 const todayText = `${now.getMonth() + 1}월 ${now.getDate()}일`
-const monthText = `${now.getMonth() + 1}월`
 
 // 확인 필요 칸 아래 글: 급한 공고 수 + 추출 실패 수
 const reviewSub = computed(() => {
@@ -218,19 +170,17 @@ const reviewSub = computed(() => {
   const first = soon ? `접수 시작 3일 이내 ${soon}건` : '급한 공고는 없어요'
   return failed ? `${first} · 추출 실패 ${failed}건` : first
 })
-const autoCount = computed(() => approved.value.filter((n) => n.approvedBy === 'AUTO').length)
 const weekLogs = computed(() => logs.value.filter((l) => withinDays(l.loggedAt, 7)))
 const weekApprove = computed(() => weekLogs.value.filter((l) => l.kind === 'APPROVE').length)
 
-// 추출 결과 막대
-const exPass = computed(() => stats.value.extraction.first + stats.value.extraction.second)
-const exTotal = computed(() => exPass.value + stats.value.extraction.review)
-const pct = (v) => (exTotal.value ? Math.round((v / exTotal.value) * 100) : 0)
+// SH 공고 상태별 수: PENDING(AI 추출 중) · REVIEW_REQUIRED(검수 필요) · APPROVED(공개)
+const shCount = (status) => shNotices.value.filter((n) => n.extractStatus === status).length
 
-const profilePct = computed(() => {
-  const m = stats.value.members
-  return m.total ? Math.round((m.profile / m.total) * 100) : 0
-})
+// 공고 현황: 지역별 수를 모두 더함. openCount = 목록이 기본으로 보여 주는 공고, totalCount = 마감 포함
+const openTotal = computed(() => regions.value.reduce((sum, r) => sum + Number(r.openCount || 0), 0))
+const allTotal = computed(() => regions.value.reduce((sum, r) => sum + Number(r.totalCount || 0), 0))
+const topRegions = computed(() =>
+  regions.value.filter((r) => r.openCount > 0).sort((a, b) => b.openCount - a.openCount).slice(0, 3))
 
 // 수정 이력 한 줄 요약: '소득 수정' / '자동차 확인' / '공고 승인'
 function logWhat(l) {
