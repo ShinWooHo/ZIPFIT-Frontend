@@ -22,6 +22,11 @@ export function saveRecommendInput(input) {
   sessionStorage.setItem(INPUT_KEY, JSON.stringify(input))
 }
 
+// 로그아웃할 때 지워요 (같은 창에서 다른 사람이 로그인해도 거주지 · 청약 횟수가 안 보이게)
+export function clearRecommendInput() {
+  sessionStorage.removeItem(INPUT_KEY)
+}
+
 const order = (v) => (v == null ? Number.MAX_SAFE_INTEGER : v)
 const endTime = (n) => (n.applyEndDate ? new Date(n.applyEndDate).getTime() : null)
 

@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import { login as loginApi, refresh  as refreshApi, logout as logoutApi } from '../api/auth'
+import { clearRecommendInput } from '../composables/useRecommend'
 
 // 로그인 상태 보관 (Pinia)
 // 액세스 토큰은 메모리(이 변수)에만 둠 -> 새로고침하면 사라짐
@@ -58,6 +59,7 @@ export const useAuthStore = defineStore('auth',
         // 메모리의 액세스 토큰만 지움 (화면을 비로그인 상태로)
         function clear() {
             accessToken.value = null
+            clearRecommendInput() // 앞 사람이 넣은 거주지, 청약 횟수도 같이 지움
         }
 
         return { accessToken, isLoggedIn, login, refresh, restore, logout, clear }
