@@ -62,7 +62,7 @@ jobs:
       group: deploy-frontend
       cancel-in-progress: false
     env:
-      DEPLOY_DIR: /home/ubuntu/zipfit
+      DEPLOY_DIR: /home/wooho/zipfit
     steps:
       - uses: actions/download-artifact@v8
         with:
@@ -82,7 +82,7 @@ jobs:
       - name: 열리는지 확인
         run: |
           for i in $(seq 1 12); do
-            if curl -fsS -o /dev/null http://localhost/; then echo "배포 성공"; exit 0; fi
+            if curl -fsS -o /dev/null http://127.0.0.1:8081/; then echo "배포 성공"; exit 0; fi
             sleep 5
           done
           echo "1분 안에 화면이 안 열렸어요"
